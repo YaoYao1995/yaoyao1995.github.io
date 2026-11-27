@@ -2,9 +2,11 @@
 - *2019.09–2024.01*, Ph.D. in Management Science and Engineering, Tsinghua University.
 - *2016.09–2019.07*, Master's degree in Computer Technology, Tsinghua University.
 - *2011.09–2015.07*, Bachelor's degree in Computer Science and Technology, Beihang University.
+  
 # 💼 Professional Experience
 - *2026.06–present*, Associate Professor, School of Management Science and Real Estate, Chongqing University.
 - *2024.01–2026.01*, Senior Researcher, AI Innovation Group, Jen Music AI.
+
 # 💬 Invited Talks
 - To be updated.
 

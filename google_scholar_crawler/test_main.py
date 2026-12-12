@@ -320,6 +320,61 @@ class MainRoutingTests(unittest.TestCase):
         self.assertIn("catalog_updated", snapshot)
 
 
+class OriginalLanguageTests(unittest.TestCase):
+    def setUp(self):
+        self.title = "城市洪涝风险评估与排水管网更新"
+        self.record = {
+            "title": ["Urban drainage renewal", self.title],
+            "container-title": ["水利学报", "Journal of Hydraulic Engineering"],
+            "type": "journal-article", "DOI": "10.1234/example",
+            "published": {"date-parts": [[2025, 1, 1]]},
+            "author": [{"family": "姚", "given": "瑶"}, {"name": "李明"}],
+        }
+
+    def test_original_language_and_name_order_survive_bilingual_metadata(self):
+        item = main.candidate(self.title, self.record)
+        self.assertEqual(item["title"], self.title)
+        self.assertEqual(item["venue"], "水利学报")
+        self.assertEqual(item["venue_short"], "水利学报")
+        self.assertEqual(item["authors"], "姚瑶, 李明")
+
+    def test_chinese_original_with_english_scholar_alias(self):
+        self.record.update({"language": "zh-CN", "title": ["Urban drainage renewal"],
+                            "original-title": [self.title]})
+        for scholar_title in (self.title, "Urban drainage renewal"):
+            item = main.candidate(scholar_title, self.record)
+            self.assertEqual((item["title"], item["venue"]), (self.title, "水利学报"))
+        self.record["container-title"] = ["中文预印本", "Sample archive"]
+        self.assertIsNone(main.candidate(self.title, self.record))
+
+    def test_reject_unrelated_and_empty_normalized_titles(self):
+        self.record["title"] = [self.title]
+        self.assertIsNone(main.candidate("城市洪涝风险评估与供应链韧性", self.record))
+        self.record["title"] = ["AI 与城市应急管理"]
+        self.assertIsNone(main.candidate("AI 与城市治理", self.record))
+        self.record["title"] = ["..."]
+        self.assertIsNone(main.candidate("---", self.record))
+
+    def test_profile_identity_still_required_and_english_metadata_unchanged(self):
+        self.record["author"] = [{"family": "姚", "given": "遥"}]
+        self.assertIsNone(main.candidate(self.title, self.record))
+        self.record["author"] = [{"given": "Yao", "family": "Yao"}]
+        item = main.candidate("Urban drainage renewal", self.record)
+        self.assertEqual(item["title"], "Urban drainage renewal")
+        self.assertEqual(item["authors"], "Yao Yao")
+        self.assertEqual(item["venue"], "Journal of Hydraulic Engineering")
+        self.assertEqual(main.short_venue("Journal of Hydrology"), "Journal of Hydrology")
+
+    def test_incorrect_historical_chinese_match_is_rechecked(self):
+        prior = {"verified_publications": {"s:new": {"scholar_title": self.title,
+                  "title": "另一篇论文", "url": "https://example.org/wrong"}}}
+        current = {"publications": {"s:new": {"bib": {"title": self.title}}}}
+        with patch.object(main, "get_json", return_value={"message": {"items": [self.record]}}), \
+             patch.object(main.time, "sleep"):
+            main.enrich(current, prior)
+        self.assertEqual(current["verified_publications"]["s:new"]["title"], self.title)
+
+
 class CatalogNewsTests(unittest.TestCase):
     def test_migration_does_not_announce_the_existing_catalog_as_new(self):
         article = {"url": "https://doi.org/10.1234/Article", "year": 2022}

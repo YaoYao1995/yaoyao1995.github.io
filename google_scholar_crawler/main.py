@@ -10,8 +10,27 @@ CONFERENCES={'AAAI','ICAPS','ICRA','ICASSP','ICME','IEEE CAI','ACML','ICWS','ICO
 PATENTS={'vV6vV6tmYwMC','NaGl4SEjCO4C','M05iB0D1s5AC'}
 
 def normalize(s):
- return re.sub(r'[^a-z0-9]','',unicodedata.normalize('NFKD',re.sub('<[^>]+>','',s)).lower())
+ # Keep Han characters. Stripping non-ASCII letters makes unrelated titles identical.
+ text=unicodedata.normalize('NFKD',re.sub('<[^>]+>','',s)).casefold()
+ return ''.join(c for c in text if c.isalnum())
+
+def has_han(text):
+ return any('CJK UNIFIED IDEOGRAPH' in unicodedata.name(c,'') for c in text)
+
+def author_name(author):
+ family=author.get('family','').strip()
+ given=author.get('given','').strip()
+ if not family and not given:return author.get('name','').strip()
+ if has_han(family) and (not given or has_han(given)):return family+given
+ return (given+' '+family).strip()
+
+def matches_profile(author):
+ if author.get('ORCID','').endswith('0000-0001-9887-4301'):return True
+ names=normalize(author.get('family','')),normalize(author.get('given',''))
+ return names in (('yao','yao'),('姚','瑶')) or author.get('name')=='姚瑶'
+
 def short_venue(venue):
+ if has_han(venue):return venue
  for text,short in sorted(VENUES,key=lambda x:-len(x[0])):
   if text in venue.lower():return short
  return venue
@@ -26,14 +45,25 @@ def get_json(url):
    time.sleep(3*(attempt+1))
 
 def candidate(title,record):
- titles=record.get('title') or [];venues=record.get('container-title') or []
+ titles=record.get('title') or []
+ venues=[v for v in record.get('container-title') or [] if v]
  if not titles or not venues:return None
- clean_title=re.sub('<[^>]+>','',titles[0])
- if SequenceMatcher(None,normalize(title),normalize(clean_title)).ratio()<.98:return None
+ # Match the Scholar record before selecting publisher-provided original text.
+ # A translated title is only used for verification, never generated locally.
+ target=normalize(title)
+ if not target:return None
+ originals=record.get('original-title') or []
+ options=[re.sub('<[^>]+>','',t).strip() for t in titles+originals if t]
+ score,clean_title=max(((SequenceMatcher(None,target,normalize(t)).ratio(),t) for t in options),
+                       key=lambda pair:pair[0],default=(0,''))
+ if score<.98:return None
+ if (record.get('language') or '').lower().split('-')[0]=='zh' and not has_han(clean_title):
+  clean_title=next((t for t in options if has_han(t)),clean_title)
  authors=record.get('author',[])
- if not any(a.get('ORCID','').endswith('0000-0001-9887-4301') or (normalize(a.get('given',''))=='yao' and normalize(a.get('family',''))=='yao') for a in authors):return None
- venue=venues[-1];short=short_venue(venue);kind=record.get('type');conference=short in CONFERENCES
- if re.search(r'arxiv|biorxiv|medrxiv|ssrn|preprint|patent|research square|techrxiv|egusphere',venue,re.I):return None
+ if not any(matches_profile(a) for a in authors):return None
+ venue=next((v for v in venues if has_han(v)),venues[-1]) if has_han(clean_title) else venues[-1]
+ short=short_venue(venue);kind=record.get('type');conference=short in CONFERENCES
+ if re.search(r'arxiv|biorxiv|medrxiv|ssrn|preprint|patent|research square|techrxiv|egusphere|预印本|专利',' '.join(venues),re.I):return None
  if kind=='journal-article':
   if re.search(r'proceedings|conference|symposium',venue,re.I) and not conference:return None
  elif kind in ('proceedings-article','book-chapter'):
@@ -43,7 +73,7 @@ def candidate(title,record):
  if not dates or not dates[0]:return None
  year=dates[0][0];doi=record.get('DOI','')
  if not isinstance(year,int) or not 1900<=year<=datetime.now().year+1 or not doi.startswith('10.'):return None
- return dict(title=clean_title,venue=venue,venue_short=short,year=year,url='https://doi.org/'+doi,kind='conference' if conference else 'journal',authors=', '.join((a.get('given','')+' '+a.get('family','')).strip() for a in authors),source='Crossref publisher metadata')
+ return dict(title=clean_title,venue=venue,venue_short=short,year=year,url='https://doi.org/'+doi,kind='conference' if conference else 'journal',authors=', '.join(author_name(a) for a in authors),source='Crossref publisher metadata')
 
 def enrich(author,previous=None):
  old=(previous or {}).get('verified_publications',{});results={};excluded=[];failures=[]
@@ -53,6 +83,7 @@ def enrich(author,previous=None):
    excluded.append({'id':pid,'reason':'patent'});continue
   cached=old.get(pid)
   if cached and cached.get('scholar_title')!=title:cached=None
+  if cached and has_han(title) and normalize(cached.get('title',''))!=normalize(title):cached=None
   item=dict(cached) if cached else None
   if suffix=='iH-uZ7U-co4C' and normalize(title)==normalize('Robust model-based reinforcement learning for autonomous greenhouse control'):
    item=dict(title=title,venue='Asian Conference on Machine Learning',venue_short='ACML',year=2021,url='https://proceedings.mlr.press/v157/zhang21e.html',kind='conference',authors='Wanpeng Zhang, Xiaoyan Cao, Yao Yao, Zhicheng An, Xi Xiao, Dijun Luo',source='PMLR official proceedings')

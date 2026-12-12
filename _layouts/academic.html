@@ -1,0 +1,89 @@
+---
+---
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {% include seo.html %}
+  <meta name="description" content="{{ site.description | escape }}">
+  <meta name="theme-color" content="#f6f0e9">
+  <meta property="og:image" content="{{ '/images/chongqing-confluence.webp' | absolute_url }}">
+  <meta property="og:image:alt" content="An illustrated view over Chongqing’s rivers">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16.png">
+  <link rel="manifest" href="/images/site.webmanifest">
+  <script>
+    (function () {
+      const root = document.documentElement;
+      root.className = 'js';
+      try {
+        if (localStorage.getItem('yy-theme') === 'night') root.dataset.theme = 'night';
+        if (localStorage.getItem('yy-motion') === 'paused') root.dataset.paused = 'true';
+      } catch (_) {}
+      const art = root.dataset.theme === 'night' ? 'night' : 'confluence';
+      const preload = document.createElement('link');
+      preload.rel = 'preload'; preload.as = 'image'; preload.href = '/images/chongqing-' + art + '.webp';
+      document.head.append(preload);
+    })();
+  </script>
+  <link rel="preload" href="/assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/newsreader-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ '/assets/css/academic.css' | relative_url }}?v={{ site.github.build_revision | slice: 0, 9 }}">
+  <script src="{{ '/assets/js/academic.js' | relative_url }}?v={{ site.github.build_revision | slice: 0, 9 }}" defer></script>
+  <script src="{{ '/assets/js/catalog.js' | relative_url }}?v={{ site.github.build_revision | slice: 0, 9 }}" defer></script>
+</head>
+<body>
+  {% assign author = site.author %}
+  {% include academic-symbols.html %}
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="wordmark" href="/" aria-label="Yao Yao — Homepage">
+        <svg class="brand-mark" viewBox="0 0 44 33" aria-hidden="true"><use href="#river-mark"/></svg>
+        <span>Yao Yao</span>
+      </a>
+      <nav class="main-nav" id="site-nav" aria-label="Main">
+        <a href="#about-me" data-section="about-me">About</a>
+        <a href="#research" data-section="research">Research</a>
+        <a href="/#-news" data-section="-news">News</a>
+        <a href="/#-publications-categorized-by-research-area" data-section="-publications-categorized-by-research-area">Publications</a>
+        <details class="more-nav">
+          <summary>Background <svg aria-hidden="true"><use href="#down"/></svg></summary>
+          <div class="nav-list">
+            <a href="#background">Biography</a>
+            {% for link in site.data.navigation.main offset:3 %}
+            <a href="{{ link.url }}">{{ link.title }}</a>
+            {% endfor %}
+            <a href="#-invited-talks">Invited Talks</a>
+          </div>
+        </details>
+      </nav>
+      <div class="top-actions">
+        <button type="button" class="round theme-select requires-js" aria-label="Switch to night view" title="Switch to night view">
+          <svg class="moon" aria-hidden="true"><use href="#moon"/></svg><svg class="sun" aria-hidden="true"><use href="#sun"/></svg>
+        </button>
+        <a class="contact" href="mailto:{{ author.email }}">Contact <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <button class="menu-trigger round requires-js" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><span></span><span></span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    {{ content }}
+  </main>
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-primary">
+        <div>
+          <a class="wordmark" href="#about-me"><svg class="brand-mark" viewBox="0 0 44 33" aria-hidden="true"><use href="#river-mark"/></svg> Yao Yao</a>
+          <p>{{ author.university }} · {{ author.location }}</p>
+        </div>
+        <a class="email-line" href="mailto:{{ author.email }}">{{ author.email }} <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <a class="top-link" href="#about-me">Back to top <svg aria-hidden="true"><use href="#up"/></svg></a>
+      </div>
+    </div>
+  </footer>
+  {% include analytics.html %}
+</body>
+</html>

@@ -41,6 +41,58 @@
   });
   narrow.addEventListener('change',() => setMenu(false));
 
+  // Keep actual mailto links for no-JS navigation and alternate-click behavior.
+  const card = document.querySelector('#contact-card');
+  if (card && typeof card.showModal === 'function') {
+    const address = card.querySelector('#contact-address');
+    const copy = card.querySelector('.copy-mail');
+    const status = card.querySelector('.copy-status');
+    const setCopied = value => {
+      copy.querySelector('use').setAttribute('href', value ? '#check' : '#copy');
+      copy.querySelector('span').textContent = value ? 'Copied' : 'Copy';
+      copy.setAttribute('aria-label',value ? 'Email address copied' : 'Copy email address');
+    };
+    let owner, restore;
+    document.querySelectorAll('[data-contact]').forEach(trigger => {
+      trigger.setAttribute('aria-haspopup', 'dialog');
+      trigger.setAttribute('aria-controls',card.id);
+      trigger.addEventListener('click', event => {
+        if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+        event.preventDefault();
+        owner = trigger;
+        setMenu(false);
+        card.showModal();
+      });
+    });
+    card.querySelector('.mail-close').addEventListener('click', () => card.close());
+    card.addEventListener('click', event => {
+      if (event.target === card) card.close();
+    });
+    card.addEventListener('close', () => {
+      clearTimeout(restore);
+      setCopied(false);
+      status.textContent = '';
+      if (owner) owner.focus({preventScroll:true});
+    });
+    copy.addEventListener('click', async () => {
+      clearTimeout(restore);
+      try {
+        await navigator.clipboard.writeText(address.textContent.trim());
+        if (!card.open) return;
+        setCopied(true);
+        status.textContent = 'Email address copied.';
+        restore = setTimeout(() => {setCopied(false);status.textContent = '';},2800);
+      } catch (_) {
+        // Select the real address if the browser disallows clipboard writes.
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(address);
+        selection.removeAllRanges(); selection.addRange(range);
+        status.textContent = 'Address selected. Use Copy on your device.';
+      }
+    });
+  }
+
   const links = [...nav.querySelectorAll('[data-section]')];
   const sections = [...links.map(a => document.getElementById(a.dataset.section)), document.querySelector('#background')];
   let scrollFrame = 0;

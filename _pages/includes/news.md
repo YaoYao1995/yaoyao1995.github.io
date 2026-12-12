@@ -3,6 +3,7 @@
     <div class="news-header">
       <h2 id="news-heading" class="section-title">News</h2>
       <p>New publications &amp; research milestones</p>
+      <p class="news-sync" hidden><svg aria-hidden="true"><use href="#scholar"/></svg> <span>Scholar updated <time></time></span></p>
     </div>
     <div id="scholar-news" aria-live="polite"><p class="scholar-note">Loading publication updates…</p></div>
   </div>
@@ -16,8 +17,8 @@
     <a id="scholar-total" class="citation-badge" href="{{ site.author.googlescholar }}" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#scholar"/></svg><span class="citation-label">Google Scholar</span><svg aria-hidden="true"><use href="#out"/></svg></a>
   </div>
   <section class="spotlight" aria-labelledby="recommendation" hidden>
-    <svg class="contours" viewBox="0 0 600 380" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
-    <div class="spotlight-tools"><h3 class="eyebrow" id="recommendation">In the spotlight</h3><button class="shuffle" type="button"><svg aria-hidden="true"><use href="#shuffle"/></svg> Another paper</button></div>
+    <div class="orbital-field" aria-hidden="true"><div class="orbital-light"></div><div class="scan-beam"></div></div>
+    <div class="spotlight-tools"><h3 class="eyebrow" id="recommendation"><span aria-hidden="true" class="signal-mark"></span>In the spotlight</h3><button class="shuffle" type="button"><svg aria-hidden="true"><use href="#shuffle"/></svg> Another paper</button></div>
     <div id="spotlight-story" aria-live="polite"></div>
   </section>
   <div class="library-tools" hidden>

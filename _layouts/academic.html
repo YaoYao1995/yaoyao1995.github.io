@@ -10,10 +10,11 @@
   <meta name="theme-color" content="#f6f0e9">
   <meta property="og:image" content="{{ '/images/chongqing-confluence.webp' | absolute_url }}">
   <meta property="og:image:alt" content="An illustrated view over Chongqing’s rivers">
-  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32.png">
-  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16.png">
-  <link rel="manifest" href="/images/site.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32.png?v=2">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16.png?v=2">
+  <link rel="icon" type="image/svg+xml" href="/images/river-mark.svg">
+  <link rel="manifest" href="/images/site.webmanifest?v=2">
   <script>
     (function () {
       const root = document.documentElement;
@@ -64,11 +65,32 @@
         <button type="button" class="round theme-select requires-js" aria-label="Switch to night view" title="Switch to night view">
           <svg class="moon" aria-hidden="true"><use href="#moon"/></svg><svg class="sun" aria-hidden="true"><use href="#sun"/></svg>
         </button>
-        <a class="contact" href="mailto:{{ author.email }}">Contact <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <a class="contact" data-contact href="mailto:{{ author.email }}">Contact <svg aria-hidden="true"><use href="#mail"/></svg></a>
         <button class="menu-trigger round requires-js" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><span></span><span></span></button>
       </div>
     </div>
   </header>
+  <dialog class="mail-card" id="contact-card" aria-labelledby="contact-heading" aria-describedby="contact-address">
+    <div class="mail-body">
+      <button type="button" class="round mail-close" aria-label="Close contact window" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+      <div class="mail-id">
+        <img src="/{{ author.avatar }}" width="66" height="66" alt="">
+        <div><h2 id="contact-heading">Contact Yao Yao</h2><p>{{ author.university }}</p></div>
+      </div>
+      <div class="address-line">
+        <a id="contact-address" href="mailto:{{ author.email }}">{{ author.email }}</a>
+        <button type="button" class="copy-mail" aria-label="Copy email address">
+          <svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span>
+        </button>
+      </div>
+      <p class="copy-status" role="status"></p>
+      <a class="primary compose" href="mailto:{{ author.email }}"><svg aria-hidden="true"><use href="#mail"/></svg> Open email app <svg aria-hidden="true"><use href="#out"/></svg></a>
+      <div class="webmail">
+        <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to={{ author.email | url_encode }}" target="_blank" rel="noopener noreferrer">Gmail <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <a href="https://outlook.office.com/mail/deeplink/compose?to={{ author.email | url_encode }}" target="_blank" rel="noopener noreferrer">Outlook <svg aria-hidden="true"><use href="#out"/></svg></a>
+      </div>
+    </div>
+  </dialog>
   <main id="main">
     {{ content }}
   </main>
@@ -79,7 +101,7 @@
           <a class="wordmark" href="#about-me"><svg class="brand-mark" viewBox="0 0 44 33" aria-hidden="true"><use href="#river-mark"/></svg> Yao Yao</a>
           <p>{{ author.university }} · {{ author.location }}</p>
         </div>
-        <a class="email-line" href="mailto:{{ author.email }}">{{ author.email }} <svg aria-hidden="true"><use href="#out"/></svg></a>
+        <a class="email-line" data-contact href="mailto:{{ author.email }}">{{ author.email }} <svg aria-hidden="true"><use href="#out"/></svg></a>
         <a class="top-link" href="#about-me">Back to top <svg aria-hidden="true"><use href="#up"/></svg></a>
       </div>
     </div>

@@ -205,6 +205,26 @@ def validate_snapshot(author,previous):
   if not pid.startswith(expected+':') or not pub.get('bib',{}).get('title'):raise ValueError('Invalid publication')
   if not isinstance(pub.get('num_citations'),int) or pub['num_citations']<0:raise ValueError('Invalid paper citation count')
 
+def track_catalog_additions(author, previous, checked_at):
+ """Remember when a publication first entered the verified catalog, not its publication date."""
+ # Key on the publisher URL. Scholar may change the profile entry ID after a merge.
+ # Existing papers without a known first-seen date stay undated on migration.
+ def identity(paper):
+  return paper['url'].strip().rstrip('/').casefold()
+ history=dict(previous.get('catalog_first_seen',{}))
+ for paper in previous.get('verified_publications',{}).values():
+  if paper.get('url'):
+   history.setdefault(identity(paper),paper.get('catalog_added_at'))
+ for paper in author['verified_publications'].values():
+  if not paper.get('url'):continue
+  key=identity(paper)
+  history.setdefault(key,checked_at)
+  if history[key]:
+   paper['catalog_added_at']=history[key]
+  else:
+   paper.pop('catalog_added_at',None)
+ author['catalog_first_seen']=history
+
 def main():
  import pathlib,shutil,signal
  shutil.rmtree('results',ignore_errors=True)
@@ -236,6 +256,7 @@ def main():
   enrich(author,previous)
   author['catalog_updated']=datetime.now(timezone.utc).isoformat()
   if not author['verified_publications']:raise RuntimeError('No verified publications; retaining previous dataset')
+  track_catalog_additions(author,previous,author['catalog_updated'])
   os.makedirs('results',exist_ok=True)
   for name,data in [('gs_data.json',author),('gs_data_shieldsio.json',{'schemaVersion':1,'label':'citations','message':str(author['citedby'])})]:
    target=pathlib.Path('results')/name;temp=target.with_suffix('.tmp');temp.write_text(json.dumps(data,ensure_ascii=False),encoding='utf-8');temp.replace(target)

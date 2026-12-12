@@ -312,6 +312,52 @@ class MainRoutingTests(unittest.TestCase):
         self.assertIn("catalog_updated", snapshot)
 
 
+class CatalogNewsTests(unittest.TestCase):
+    def test_migration_does_not_announce_the_existing_catalog_as_new(self):
+        article = {"url": "https://doi.org/10.1234/Article", "year": 2022}
+        old = {"verified_publications": {"original": article}}
+        current = {"verified_publications": {"merged-id": {
+            "url": "https://doi.org/10.1234/article/", "year": 2022}}}
+        main.track_catalog_additions(current, old, "2026-12-10T00:00:00+00:00")
+        self.assertNotIn("catalog_added_at", current["verified_publications"]["merged-id"])
+        self.assertNotIn("catalog_first_seen", old)
+
+    def test_newly_verified_paper_keeps_its_year_and_first_seen_date(self):
+        article = {"url": "https://doi.org/10.1234/backfill", "year": 2023}
+        first = {"verified_publications": {"id": dict(article)}}
+        stamp = "2026-12-11T19:01:00+00:00"
+        main.track_catalog_additions(first, {"verified_publications": {}}, stamp)
+        self.assertEqual(first["verified_publications"]["id"]["catalog_added_at"], stamp)
+        self.assertEqual(first["verified_publications"]["id"]["year"], 2023)
+        # A missing week, a merged Scholar ID, or a changed count must not re-announce the paper.
+        missing = {"verified_publications": {}}
+        main.track_catalog_additions(missing, first, "2026-12-17T00:00:00+00:00")
+        later = {"verified_publications": {"merged": dict(article, citations=2)}}
+        main.track_catalog_additions(later, missing, "2027-01-01T00:00:00+00:00")
+        self.assertEqual(later["verified_publications"]["merged"]["catalog_added_at"], stamp)
+
+    def test_new_scholar_paper_is_verified_before_joining_news(self):
+        previous = {"verified_publications": {}}
+        title = "Urban flood forecasting from sparse observations"
+        pub = {"bib": {"title": title}, "num_citations": 7}
+        current = {"publications": {"scholar:new": pub, "scholar:unverified": {
+            "bib": {"title": "Unrelated preprint"}, "num_citations": 1}}}
+        record = {"DOI": "10.1234/forecast", "title": [title],
+                  "container-title": ["Journal of Hydrology"], "type": "journal-article",
+                  "published": {"date-parts": [[2025, 12, 6]]},
+                  "author": [{"given": "Yao", "family": "Yao"}]}
+        with patch.object(main, "get_json", return_value={"message": {"items": [record]}}), \
+             patch.object(main.time, "sleep"):
+            main.enrich(current, previous)
+        main.track_catalog_additions(current, previous, "2026-12-12T08:00:00+00:00")
+        self.assertEqual(list(current["verified_publications"]), ["scholar:new"])
+        verified = current["verified_publications"]["scholar:new"]
+        self.assertEqual(verified["url"], "https://doi.org/10.1234/forecast")
+        self.assertEqual(verified["year"], 2025)
+        self.assertEqual(verified["citations"], 7)
+        self.assertIn("catalog_added_at", verified)
+
+
 class CurrentWeekTests(unittest.TestCase):
     def test_china_monday_boundary_starts_new_week_at_sunday_1600_utc(self):
         now = datetime(2026, 11, 1, 16, 0, tzinfo=timezone.utc)

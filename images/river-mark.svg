@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>Yao Yao</title>
+  <rect width="48" height="48" rx="12" fill="#fcfcfa"/>
+  <g transform="translate(5 10) scale(.86)">
+    <circle cx="33" cy="6" r="5" fill="#f24a1c"/>
+    <g fill="none" stroke="#164ec0" stroke-width="3.8" stroke-linecap="round">
+      <path d="M2 13C9 14 12 3 19 7S28 21 42 11"/>
+      <path d="M2 20C9 21 12 10 19 14S28 28 42 18"/>
+      <path d="M2 27C9 28 12 17 19 21S28 35 42 25"/>
+    </g>
+  </g>
+</svg>

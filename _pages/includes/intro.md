@@ -8,7 +8,7 @@
   <div class="wrap cover-inner">
     <div class="identity">
       <div class="portrait-line">
-        <img class="portrait" src="/{{ author.avatar }}" alt="{{ author.name }}" width="76" height="76" itemprop="image">
+        <img class="portrait" src="/{{ author.avatar }}" alt="{{ author.name }}" width="98" height="98" itemprop="image">
         <div class="position">
           <span itemprop="jobTitle">{{ author.bio }}</span>
           <a href="https://www.cqu.edu.cn/" target="_blank" rel="noopener" itemprop="affiliation">{{ author.university }}</a>
@@ -19,7 +19,7 @@
       <p class="intro-lead">I am an <span class="intro-role">Associate Professor</span> and master's supervisor at the <a target="_blank" rel="noopener" href="https://msre.cqu.edu.cn/">School of Management Science and Real Estate, Chongqing University</a>, where I joined in June 2026.</p>
       <div class="cover-actions">
         <a class="primary" href="/#-publications-categorized-by-research-area">Publications <svg aria-hidden="true"><use href="#right"/></svg></a>
-        <a class="inline-link" href="mailto:{{ author.email }}"><svg aria-hidden="true"><use href="#mail"/></svg> Email</a>
+        <a class="inline-link" data-contact href="mailto:{{ author.email }}"><svg aria-hidden="true"><use href="#mail"/></svg> Email</a>
       </div>
     </div>
   </div>
@@ -47,17 +47,26 @@
   </div>
   <ol class="research-lines" aria-label="Current focus">
     <li class="focus-item">
-      <div class="focus-plate"><span class="index">01</span><svg class="line-art" viewBox="0 0 152 94" aria-hidden="true"><use href="#study-flood"/></svg></div>
+      <div class="focus-plate" aria-hidden="true">
+        <span class="index">01</span>
+        <div class="study-object study-flood"></div>
+      </div>
       <h3>Urban flood prediction</h3>
       <p>High-resolution nowcasting and coupled surface–drainage modeling.</p>
     </li>
     <li class="focus-item">
-      <div class="focus-plate"><span class="index">02</span><svg class="line-art" viewBox="0 0 152 94" aria-hidden="true"><use href="#study-bridge"/></svg></div>
+      <div class="focus-plate" aria-hidden="true">
+        <span class="index">02</span>
+        <div class="study-object study-infrastructure"></div>
+      </div>
       <h3>Resilient infrastructure</h3>
       <p>Drainage-network optimization and blue-green infrastructure.</p>
     </li>
     <li class="focus-item">
-      <div class="focus-plate"><span class="index">03</span><svg class="line-art" viewBox="0 0 152 94" aria-hidden="true"><use href="#study-city"/></svg></div>
+      <div class="focus-plate" aria-hidden="true">
+        <span class="index">03</span>
+        <div class="study-object study-renewal"></div>
+      </div>
       <h3>Urban renewal &amp; decision-making</h3>
       <p>Building and community renewal, risk reduction and design optimization.</p>
     </li>

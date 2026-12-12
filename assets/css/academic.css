@@ -316,7 +316,8 @@ html[lang="zh-CN"] .research-path [lang="en"]{grid-column:1;font-weight:540;font
 .paper-venue{font-weight:700;color:var(--blue);overflow-wrap:anywhere}
 .venue-block,.paper-main,.paper-authors,.featured-title a{min-width:0;overflow-wrap:anywhere}
 .venue-block{display:grid;gap:6px;line-height:1.45;padding-top:3px;font-size:14px}
-.venue-block .kind{font-size:12px;color:var(--muted);font-weight:500}
+.venue-block .kind,.paper-citations{font-size:12px;color:var(--muted);font-weight:500}
+.paper-citations{font-variant-numeric:tabular-nums;white-space:nowrap}
 .paper-title{font:490 clamp(22px,1.7vw,27px)/1.26 var(--display);letter-spacing:-.021em;overflow-wrap:anywhere;text-wrap:pretty}
 .paper-authors{font-size:13px;color:var(--muted);line-height:1.75;margin-top:7px}
 .paper-authors strong{font-weight:780;color:var(--ink)}

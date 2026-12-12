@@ -82,19 +82,29 @@
   function safeLink(url) {
     try {
       const u = new URL(url);
-      return u.protocol === 'https:' && !/arxiv|ssrn|patents|biorxiv|medrxiv|researchsquare|techrxiv/i.test(u.hostname);
+      return u.protocol === 'https:' &&
+        !/arxiv|ssrn|patents|biorxiv|medrxiv|researchsquare|techrxiv|egusphere|zenodo|preprints\.org/i.test(u.hostname) &&
+        !/^\/10\.(?:48550\/arxiv\.|1101\/|2139\/ssrn|21203\/rs\.|5194\/egusphere|36227\/techrxiv)/i.test(u.pathname);
     } catch (_) { return false; }
   }
   function verifiedPapers(data) {
     if (data.scholar_id !== scholarId || data.catalog_schema !== 1 || !data.verified_publications) {
       throw new Error('Verified catalog unavailable');
     }
+    // Consume only the publisher-approved set, never raw Scholar results.
+    // Older snapshots may lack evidence while the first policy refresh runs.
+    const excluded = /\b(?:work[\s-]?shops?|companion|abstracts?|pre[\s-]?prints?|arxiv|posters?|short papers?|demos?|patents?|egu\d{2,4})\b|预印[本版]|工作坊|会议摘要|摘要集|专利/i;
     const seen = new Set();
     const now = Date.now();
     return Object.values(data.verified_publications).filter(p => {
       if (!p || typeof p.title !== 'string' || !p.title.trim() || !p.venue ||
           !['journal','conference'].includes(p.kind) || !Number.isInteger(p.year) ||
           typeof p.url !== 'string' || !safeLink(p.url)) return false;
+      if (data.catalog_policy && (p.verification_version !== data.catalog_policy ||
+          !p.evidence?.record_type || !p.evidence.date_parts?.length ||
+          !(p.evidence.pages || p.evidence.article_number || p.evidence.version === 'vor'))) return false;
+      const source = data.publications?.[p.scholar_id]?.bib?.citation;
+      if (excluded.test([p.venue,p.venue_short,p.scholar_citation,source].join(' '))) return false;
       const key = p.url.trim().replace(/\/+$/, '').toLowerCase();
       if (seen.has(key)) return false;
       seen.add(key);
@@ -194,6 +204,11 @@
     const row = element('li');
     const meta = element('div','venue-block');
     meta.append(venue(p), kindLabel(p));
+    if (Number.isSafeInteger(p.citations) && p.citations >= 0) {
+      const count = p.citations.toLocaleString('en-US');
+      meta.append(element('span','paper-citations',
+        count + (p.citations === 1 ? ' citation' : ' citations'), '被引 ' + count + ' 次'));
+    }
     const main = element('div', 'paper-main');
     const title = element('h3','paper-title');
     title.append(original(outbound(p,p.title,'',false)));

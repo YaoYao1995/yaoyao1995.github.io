@@ -2,7 +2,6 @@
 import copy
 from contextlib import ExitStack, chdir, redirect_stdout
 from datetime import datetime, timezone
-import importlib.util
 import io
 import json
 from pathlib import Path
@@ -15,10 +14,10 @@ import urllib.error
 import urllib.request
 
 
-MODULE_PATH = Path(__file__).with_name("main.py")
-SPEC = importlib.util.spec_from_file_location("citation_refresh", MODULE_PATH)
-main = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(main)
+if __package__:
+    from . import main
+else:
+    import main
 SCHOLAR_ID = "hNO0NdEAAAAJ"
 URL = "https://scholar.google.com/citations?user=" + SCHOLAR_ID
 
@@ -326,7 +325,7 @@ class OriginalLanguageTests(unittest.TestCase):
         self.record = {
             "title": ["Urban drainage renewal", self.title],
             "container-title": ["水利学报", "Journal of Hydraulic Engineering"],
-            "type": "journal-article", "DOI": "10.1234/example",
+            "type": "journal-article", "DOI": "10.1234/example", "page": "102-117",
             "published": {"date-parts": [[2025, 1, 1]]},
             "author": [{"family": "姚", "given": "瑶"}, {"name": "李明"}],
         }
@@ -405,7 +404,7 @@ class CatalogNewsTests(unittest.TestCase):
         pub = {"bib": {"title": title}, "num_citations": 7}
         current = {"publications": {"scholar:new": pub, "scholar:unverified": {
             "bib": {"title": "Unrelated preprint"}, "num_citations": 1}}}
-        record = {"DOI": "10.1234/forecast", "title": [title],
+        record = {"DOI": "10.1234/forecast", "title": [title], "article-number": "125481",
                   "container-title": ["Journal of Hydrology"], "type": "journal-article",
                   "published": {"date-parts": [[2025, 12, 6]]},
                   "author": [{"given": "Yao", "family": "Yao"}]}
@@ -453,7 +452,7 @@ class ArchiveGrowthTests(unittest.TestCase):
                 raise TimeoutError("Offline metadata outage")
             title = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["query.title"][0]
             n = int(title.split()[-1])
-            record = {"title": [title], "DOI": f"10.1234/test-{n}",
+            record = {"title": [title], "DOI": f"10.1234/test-{n}", "page": "100-108",
                       "published": {"date-parts": [[self.year_for(n), 1, 1]]},
                       "author": [{"family": "Yao", "given": "Yao"}],
                       "type": "journal-article" if n % 2 else "proceedings-article",
@@ -481,7 +480,11 @@ class ArchiveGrowthTests(unittest.TestCase):
         self.assertEqual(len(snapshot["publications"]), total)
         self.assertEqual(snapshot["citedby"], 1000 + total)
         self.assertEqual(badge["message"], str(1000 + total))
-        self.assertEqual(lookup.call_count, 1 + total - len(previous.get("verified_publications", {})))
+        # Only still-current approvals are cached. The next year requires a new check.
+        reusable = sum(0 <= (datetime.fromisoformat(stamp).date() -
+                             datetime.fromisoformat(p["checked_on"]).date()).days < 90
+                       for p in previous.get("verified_publications", {}).values())
+        self.assertEqual(lookup.call_count, 1 + total - reusable)
         self.assertNotIn("offline-only", json.dumps(snapshot))
         return snapshot
 

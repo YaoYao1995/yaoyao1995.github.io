@@ -18,12 +18,26 @@ function snapshot(count, years) {
       publications[id] = {
         year, title:'Simulation ' + id, authors:'Yao Yao, Ana García',
         kind:i % 2 ? 'journal' : 'conference', venue:i % 2 ? 'Journal' : 'Conference',
-        url:'https://example.org/' + id,
+        url:'https://example.org/' + id, citations:i, verification_version:2,
+        evidence:{record_type:i % 2 ? 'journal-article' : 'proceedings-article', date_parts:[year], pages:'10-18'},
         catalog_added_at:new Date(Date.UTC(year, 0, i)).toISOString()
       };
     }
   }
-  return {scholar_id:'hNO0NdEAAAAJ', catalog_schema:1, citedby:3210, verified_publications:publications};
+  // Defensive checks on malformed or stale payloads. These must never enter
+  // News, recommendations, searches or the Research count.
+  const sample = Object.values(publications)[0];
+  const bad = [
+    {venue:'CVPR Workshops'}, {venue:'EGU26'}, {venue:'Annual Meeting Abstracts'},
+    {url:'https://doi.org/10.48550/arXiv.2202.08502'}, {venue:'arXiv preprint'},
+    {scholar_citation:'ICML Workshop'}, {verification_version:1}, {evidence:null},
+  ];
+  bad.forEach((fields, i) => {
+    publications['invalid-' + i] = {...sample, title:'Invalid record ' + i,
+      url:'https://example.org/rejected-' + i, ...fields};
+  });
+  return {scholar_id:'hNO0NdEAAAAJ', catalog_schema:1, catalog_policy:2,
+    citedby:3210, verified_publications:publications};
 }
 
 async function check(browser, count, years, width) {
@@ -92,11 +106,13 @@ async function check(browser, count, years, width) {
   const sourceText = () => find('.paper-title a,.paper-authors,.paper-venue,.news-paper,.featured-title a').allTextContents();
   const before = await sourceText();
   const oldLinks = await visiblePapers();
+  assert.equal(await find('.paper-citations').last().innerText(), '1 citation');
   const featured = await links('.featured-title a');
   assert.ok(before.includes(chinese.title) && before.includes(chinese.venue));
   await language.press('Enter');
   assert.equal(await find('html').getAttribute('lang'), 'zh-CN');
   assert.equal(await find('#publications-heading').innerText(), '学术论文');
+  assert.equal(await find('.paper-citations').last().innerText(), '被引 1 次');
   assert.equal(await year.locator('.year-count').innerText(), count + ' 篇论文');
   assert.deepEqual(await visiblePapers(), oldLinks);
   assert.deepEqual(await links('.featured-title a'), featured);

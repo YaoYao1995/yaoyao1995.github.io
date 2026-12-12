@@ -1,39 +1,24 @@
 """Weekly citation refresh and conservative formal-publication verification."""
-import json, os, re, time, unicodedata, urllib.request, urllib.parse
-from datetime import datetime, timezone
-from difflib import SequenceMatcher
+import copy
+import json, os, re, time, urllib.error, urllib.request, urllib.parse
+from collections import Counter
+from contextlib import contextmanager
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+from bs4 import BeautifulSoup
+
+if __package__:
+ from . import publication_rules as rules
+else:
+ import publication_rules as rules
 
 # Publisher DOI records checked on 2026-10-30; never infer a venue from a title.
 DOIS = {'g5m5HwL7SMYC':'10.1016/j.jhydrol.2026.135686','hMod-77fHWUC':'10.1109/tkde.2023.3332671','bEWYMUwI8FkC':'10.1609/aaai.v36i11.21440','TFP_iSt0sucC':'10.1609/icaps.v31i1.15989','e5wmG9Sq2KIC':'10.1109/icra48506.2021.9561842','O3NaXMp0MMsC':'10.1016/j.jhydrol.2025.133117','R3hNpaxXUhUC':'10.1109/cai59869.2024.00146','isC4tDSrTZIC':'10.1109/icme.2019.00050','GnPB-g6toBAC':'10.1609/aaai.v39i15.33728','BqipwSGYUEgC':'10.1609/aaai.v39i13.33584','k_IJM867U9cC':'10.1007/978-3-319-94289-6_19','ns9cj8rnVeAC':'10.1109/tip.2025.3526066','_Qo2XoVZTnwC':'10.1007/978-3-031-30108-7_28','J_g5lzvAfSwC':'10.1109/tgrs.2025.3601628','j3f4tGmQtD8C':'10.1109/icassp.2019.8682832','r0BpntZqJG4C':'10.1016/j.physa.2019.122236'}
-VENUES = [('transactions on image processing','IEEE TIP'),('transactions on knowledge and data engineering','IEEE TKDE'),('transactions on geoscience and remote sensing','IEEE TGRS'),('transactions on pattern analysis and machine intelligence','IEEE TPAMI'),('journal of hydrology','Journal of Hydrology'),('journal of computational physics','J. Comput. Phys.'),('journal of cleaner production','Journal of Cleaner Production'),('water research','Water Research'),('physica a','Physica A'),('aaai conference','AAAI'),('automated planning and scheduling','ICAPS'),('robotics and automation','ICRA'),('acoustics, speech and signal processing','ICASSP'),('multimedia and expo','ICME'),('conference on artificial intelligence (cai)','IEEE CAI'),('asian conference on machine learning','ACML'),('web services','ICWS'),('neural information processing','ICONIP'),('neural information processing systems','NeurIPS'),('international conference on machine learning','ICML'),('computer vision and pattern recognition','CVPR'),('international conference on computer vision','ICCV'),('european conference on computer vision','ECCV'),('international joint conference on artificial intelligence','IJCAI'),('knowledge discovery and data mining','KDD'),('international conference on learning representations','ICLR')]
-CONFERENCES={'AAAI','ICAPS','ICRA','ICASSP','ICME','IEEE CAI','ACML','ICWS','ICONIP','NeurIPS','ICML','CVPR','ICCV','ECCV','IJCAI','KDD','ICLR'}
 PATENTS={'vV6vV6tmYwMC','NaGl4SEjCO4C','M05iB0D1s5AC'}
 
-def normalize(s):
- # Keep Han characters. Stripping non-ASCII letters makes unrelated titles identical.
- text=unicodedata.normalize('NFKD',re.sub('<[^>]+>','',s)).casefold()
- return ''.join(c for c in text if c.isalnum())
-
-def has_han(text):
- return any('CJK UNIFIED IDEOGRAPH' in unicodedata.name(c,'') for c in text)
-
-def author_name(author):
- family=author.get('family','').strip()
- given=author.get('given','').strip()
- if not family and not given:return author.get('name','').strip()
- if has_han(family) and (not given or has_han(given)):return family+given
- return (given+' '+family).strip()
-
-def matches_profile(author):
- if author.get('ORCID','').endswith('0000-0001-9887-4301'):return True
- names=normalize(author.get('family','')),normalize(author.get('given',''))
- return names in (('yao','yao'),('姚','瑶')) or author.get('name')=='姚瑶'
-
-def short_venue(venue):
- if has_han(venue):return venue
- for text,short in sorted(VENUES,key=lambda x:-len(x[0])):
-  if text in venue.lower():return short
- return venue
+normalize = rules.normalize
+short_venue = rules.short_venue
 
 def get_json(url):
  for attempt in range(3):
@@ -44,75 +29,111 @@ def get_json(url):
    if attempt==2:raise
    time.sleep(3*(attempt+1))
 
-def candidate(title,record):
- titles=record.get('title') or []
- venues=[v for v in record.get('container-title') or [] if v]
- if not titles or not venues:return None
- # Match the Scholar record before selecting publisher-provided original text.
- # A translated title is only used for verification, never generated locally.
- target=normalize(title)
- if not target:return None
- originals=record.get('original-title') or []
- options=[re.sub('<[^>]+>','',t).strip() for t in titles+originals if t]
- score,clean_title=max(((SequenceMatcher(None,target,normalize(t)).ratio(),t) for t in options),
-                       key=lambda pair:pair[0],default=(0,''))
- if score<.98:return None
- if (record.get('language') or '').lower().split('-')[0]=='zh' and not has_han(clean_title):
-  clean_title=next((t for t in options if has_han(t)),clean_title)
- authors=record.get('author',[])
- if not any(matches_profile(a) for a in authors):return None
- venue=next((v for v in venues if has_han(v)),venues[-1]) if has_han(clean_title) else venues[-1]
- short=short_venue(venue);kind=record.get('type');conference=short in CONFERENCES
- if re.search(r'arxiv|biorxiv|medrxiv|ssrn|preprint|patent|research square|techrxiv|egusphere|预印本|专利',' '.join(venues),re.I):return None
- if kind=='journal-article':
-  if re.search(r'proceedings|conference|symposium',venue,re.I) and not conference:return None
- elif kind in ('proceedings-article','book-chapter'):
-  if not conference:return None
- else:return None
- dates=record.get('published',{}).get('date-parts') or []
- if not dates or not dates[0]:return None
- year=dates[0][0];doi=record.get('DOI','')
- if not isinstance(year,int) or not 1900<=year<=datetime.now().year+1 or not doi.startswith('10.'):return None
- return dict(title=clean_title,venue=venue,venue_short=short,year=year,url='https://doi.org/'+doi,kind='conference' if conference else 'journal',authors=', '.join(author_name(a) for a in authors),source='Crossref publisher metadata')
+def candidate(title, record):
+ """Convenience wrapper for callers that only need accepted metadata."""
+ return rules.assess(title, record, datetime.now(timezone.utc).date())[0]
 
-def enrich(author,previous=None):
- old=(previous or {}).get('verified_publications',{});results={};excluded=[];failures=[]
- for pid,pub in author['publications'].items():
-  title=pub.get('bib',{}).get('title','');suffix=pid.split(':')[-1]
-  if suffix in PATENTS:
-   excluded.append({'id':pid,'reason':'patent'});continue
-  cached=old.get(pid)
-  if cached and cached.get('scholar_title')!=title:cached=None
-  if cached and has_han(title) and normalize(cached.get('title',''))!=normalize(title):cached=None
-  item=dict(cached) if cached else None
-  if suffix=='iH-uZ7U-co4C' and normalize(title)==normalize('Robust model-based reinforcement learning for autonomous greenhouse control'):
-   item=dict(title=title,venue='Asian Conference on Machine Learning',venue_short='ACML',year=2021,url='https://proceedings.mlr.press/v157/zhang21e.html',kind='conference',authors='Wanpeng Zhang, Xiaoyan Cao, Yao Yao, Zhicheng An, Xi Xiao, Dijun Luo',source='PMLR official proceedings')
-  if not item:
-   try:
-    if suffix in DOIS:
-     records=[get_json('https://api.crossref.org/works/'+urllib.parse.quote(DOIS[suffix],safe=''))['message']]
-    else:
-     query=urllib.parse.urlencode({'query.title':title,'rows':5})
-     records=get_json('https://api.crossref.org/works?'+query)['message']['items']
-    item=next((r for m in records if (r:=candidate(title,m))),None)
-    time.sleep(1)
-   except Exception as error:
-    print('Metadata lookup failed:',pid,type(error).__name__);failures.append(pid)
+
+def reusable(item, title, citation, today):
+ """Recheck on a rule change, online-to-print update, new venue or stale evidence."""
+ if not item or item.get("verification_version") != rules.POLICY_VERSION:
+  return False
+ if item.get("scholar_title") != title or item.get("scholar_citation") != citation:
+  return False
+ if (not item.get("evidence") or item.get("kind") not in {"journal", "conference"}
+     or not item.get("url") or not item.get("venue") or not item.get("title")
+     or rules.exclusion(item["title"], item["venue"], item["url"])):
+  return False
+ try:
+  age = (today - date.fromisoformat(item["checked_on"])).days
+ except (KeyError, TypeError, ValueError):
+  return False
+ return 0 <= age < 90
+
+
+def publisher_lookup(title, suffix, today):
+ # This DOI-less full paper was checked in the official PMLR volume.
+ if (suffix == "iH-uZ7U-co4C" and
+     normalize(title) == normalize("Robust model-based reinforcement learning for autonomous greenhouse control")):
+  return dict(title=title, venue="Asian Conference on Machine Learning", venue_short="ACML",
+              year=2021, url="https://proceedings.mlr.press/v157/zhang21e.html", kind="conference",
+              authors="Wanpeng Zhang, Xiaoyan Cao, Yao Yao, Zhicheng An, Xi Xiao, Dijun Luo",
+              source="PMLR official proceedings",
+              evidence={"record_type": "proceedings-article", "volume": "157", "pages": "1208-1223",
+                        "date_parts": [2021], "date_field": "proceedings"}), None
+ if suffix in DOIS:
+  doi = urllib.parse.quote(DOIS[suffix], safe="")
+  records = [get_json("https://api.crossref.org/works/" + doi)["message"]]
+ else:
+  query = urllib.parse.urlencode({"query.title": title, "rows": 5})
+  records = get_json("https://api.crossref.org/works?" + query)["message"]["items"]
+ time.sleep(1)
+ reason = "unverified"
+ matches = {}
+ for record in records:
+  item, why = rules.assess(title, record, today)
   if item:
-   item['venue_short']=short_venue(item['venue']);item['scholar_title']=title;item['scholar_id']=pid;item['citations']=pub.get('num_citations',0)
-   results[pid]=item
-  else:excluded.append({'id':pid,'reason':'no verified journal or recognized conference paper'})
- # Do not silently publish an incomplete catalog when metadata services fail.
- if failures:raise RuntimeError('Metadata unavailable for '+str(len(failures))+' records; retaining previous dataset')
- author['catalog_schema']=1;author['verified_publications']=results;author['excluded_publications']=excluded
- print('Verified formal papers:',len(results),'Excluded / unverified:',len(excluded))
+   matches[item["url"].casefold()] = item
+  elif reason == "unverified":
+   reason = why
+ if len(matches) > 1:
+  return None, "ambiguous-publisher-records"
+ if matches:
+  return next(iter(matches.values())), None
+ return None, reason
+
+
+def enrich(author, previous=None):
+ old = (previous or {}).get("verified_publications", {})
+ results, excluded, failures, seen = {}, [], [], {}
+ today = datetime.now(timezone.utc).date()
+ for pid, pub in author["publications"].items():
+  bib = pub.get("bib", {})
+  title, citation = bib.get("title", ""), bib.get("citation", "")
+  suffix = pid.split(":")[-1]
+  # Check the current Scholar entry even when its title and ID are unchanged.
+  reason = "patent" if suffix in PATENTS else rules.exclusion(title, citation)
+  if reason:
+   excluded.append({"id": pid, "reason": reason})
+   continue
+  cached = old.get(pid)
+  if reusable(cached, title, citation, today):
+   item = dict(cached)
+  else:
+   try:
+    item, reason = publisher_lookup(title, suffix, today)
+   except (KeyError, TypeError, ValueError, OSError, urllib.error.URLError) as error:
+    print("Metadata lookup failed:", pid, type(error).__name__)
+    failures.append(pid)
+    continue
+   if not item:
+    excluded.append({"id": pid, "reason": reason})
+    continue
+   item.update(verification_version=rules.POLICY_VERSION, checked_on=today.isoformat(),
+               scholar_title=title, scholar_citation=citation)
+  item.update(scholar_id=pid, citations=pub.get("num_citations", 0))
+  # Count a publisher work once, without summing citations of duplicate IDs.
+  key = item["url"].rstrip("/").casefold()
+  if key in seen:
+   other = seen[key]
+   if results[other]["citations"] >= item["citations"]:
+    excluded.append({"id": pid, "reason": "duplicate"})
+    continue
+   results.pop(other)
+   excluded.append({"id": other, "reason": "duplicate"})
+  seen[key] = pid
+  results[pid] = item
+ if failures:
+  raise RuntimeError(f"Metadata unavailable for {len(failures)} records; retaining previous dataset")
+ author.update(catalog_schema=1, catalog_policy=rules.POLICY_VERSION,
+               verified_publications=results, excluded_publications=excluded)
+ kinds = Counter(p["kind"] for p in results.values())
+ print("Verified formal papers:", len(results), "Excluded / unverified:", len(excluded))
+ print("Journal articles:", kinds["journal"], "Conference papers:", kinds["conference"])
+ print("Exclusions:", dict(Counter(row["reason"] for row in excluded)))
  return author
 
 
-import copy
-from contextlib import contextmanager
-import urllib.error
-from bs4 import BeautifulSoup
 class ScholarFetchError(RuntimeError):pass
 
 @contextmanager
@@ -259,7 +280,10 @@ def track_catalog_additions(author, previous, checked_at):
 def main():
  import pathlib,shutil,signal
  shutil.rmtree('results',ignore_errors=True)
- previous=get_json('https://raw.githubusercontent.com/'+os.environ['GITHUB_REPOSITORY']+'/google-scholar-stats/gs_data.json')
+ # Actions reads the exact commit used as the publication parent, bypassing CDN lag.
+ source=os.environ.get('SCHOLAR_PREVIOUS_FILE')
+ previous=(json.loads(Path(source).read_text(encoding='utf-8')) if source else
+           get_json('https://raw.githubusercontent.com/'+os.environ['GITHUB_REPOSITORY']+'/google-scholar-stats/gs_data.json'))
  validate_snapshot(previous,previous)
  event={}
  if os.environ.get('GITHUB_EVENT_PATH'):
@@ -284,10 +308,13 @@ def main():
    author['citation_provenance']={'upstream':'Google Scholar','transport':'SerpApi' if use_serpapi else 'direct',
                                  'profile_url':'https://scholar.google.com/citations?user='+os.environ['GOOGLE_SCHOLAR_ID'],
                                  'retrieved_at':author['updated']}
-  enrich(author,previous)
+  # Manual metadata rebuilds also revisit previously approved DOI records.
+  enrich(author,{} if metadata_only else previous)
   author['catalog_updated']=datetime.now(timezone.utc).isoformat()
   if not author['verified_publications']:raise RuntimeError('No verified publications; retaining previous dataset')
   track_catalog_additions(author,previous,author['catalog_updated'])
+  print('New to catalog:', sum(p.get('catalog_added_at')==author['catalog_updated']
+                              for p in author['verified_publications'].values()),flush=True)
   os.makedirs('results',exist_ok=True)
   for name,data in [('gs_data.json',author),('gs_data_shieldsio.json',{'schemaVersion':1,'label':'citations','message':str(author['citedby'])})]:
    target=pathlib.Path('results')/name;temp=target.with_suffix('.tmp');temp.write_text(json.dumps(data,ensure_ascii=False),encoding='utf-8');temp.replace(target)

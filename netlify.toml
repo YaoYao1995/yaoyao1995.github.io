@@ -1,0 +1,18 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  # Use a separate bundle, but rebuild on changes anywhere in the website.
+  base = "_netlify"
+  command = "bundle exec ruby build.rb"
+  publish = "_site"
+  ignore = 'test -n "$CACHED_COMMIT_REF" && git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- :/'
+
+[build.environment]
+  RUBY_VERSION = "3.3"
+  JEKYLL_ENV = "production"
+
+# Fetch the existing weekly snapshot without another build or another API key.
+[[redirects]]
+  from = "/data/gs_data.json"
+  to = "https://raw.githubusercontent.com/YaoYao1995/yaoyao1995.github.io/google-scholar-stats/gs_data.json"
+  status = 200

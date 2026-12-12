@@ -170,7 +170,8 @@ svg{width:1.2em;height:1.2em;display:inline-block;vertical-align:middle;flex:non
 
 /* Research, news and the publication index */
 .research-intro,.news-grid,.biography,.cv-row{display:grid;grid-template-columns:minmax(0, .82fr) minmax(0,1.18fr);column-gap:7%}
-.research-intro .eyebrow,.biography .eyebrow{margin:0 0 20px}
+.biography .eyebrow{margin:0 0 20px}
+.research-question{font:470 clamp(28px,2.35vw,38px)/1.15 var(--display);letter-spacing:-.028em;text-wrap:balance;margin:0 0 16px}
 .approach{font-size:clamp(17px,1.3vw,21px);line-height:1.63;letter-spacing:-.018em;color:var(--text);text-wrap:pretty}
 .research-lines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:58px;gap:4%}
 .focus-item{position:relative;border-top:1px solid var(--rule);padding:22px 0 0;min-width:0}
@@ -422,7 +423,6 @@ html[data-paused="true"] *,html[data-paused="true"] *::after,html[data-paused="t
   .link-row a>svg:first-child{width:17px;height:17px}
   .research-intro,.biography,.news-grid,.cv-row{grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:5%}
   .section-title{font-size:47px}
-  .research-intro .eyebrow{margin-bottom:15px}
   .research-lines{margin-top:45px}
   .focus-plate{height:20vw;margin-bottom:20px}
   .focus-item h3{font-size:25px}
@@ -484,7 +484,7 @@ html[data-paused="true"] *,html[data-paused="true"] *::after,html[data-paused="t
   .link-row .arrow{display:none}
   .link-row a>svg:first-child{width:16px;height:16px}
   .research-intro,.news-grid,.biography,.cv-row{display:grid;grid-template-columns:minmax(0,1fr);gap:21px}
-  .research-intro .eyebrow,.biography .eyebrow{margin-bottom:15px}
+  .biography .eyebrow{margin-bottom:15px}
   .approach{font-size:16px;line-height:1.7}
   .section-title,.biography .section-title{font-size:clamp(43px,8.5vw,56px)}
   .research-lines{display:block;margin-top:34px}

@@ -13,7 +13,7 @@
   <div class="catalog-heading">
     <div>
       <h2 class="section-title" id="publications-heading" data-zh="学术论文">Publications</h2>
-      <p class="subline" data-zh="期刊论文与精选会议论文">Journal articles &amp; selected conference papers</p>
+      <p class="subline" data-zh="正式发表的期刊与会议论文">Published journal articles &amp; conference papers</p>
     </div>
     <a id="scholar-total" class="citation-badge" href="{{ site.author.googlescholar }}" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#scholar"/></svg><span class="citation-label">Google Scholar</span><svg aria-hidden="true"><use href="#out"/></svg></a>
   </div>

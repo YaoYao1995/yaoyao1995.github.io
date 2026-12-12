@@ -42,6 +42,7 @@
     <div>
       <p class="eyebrow">Research approach</p>
       <h2 id="research-title" class="section-title">Research <em>focus</em></h2>
+      <a class="archive-link research-archive" href="#publication-index" hidden><span></span><svg aria-hidden="true"><use href="#right"/></svg></a>
     </div>
     <p class="approach">I combine physical modeling, machine learning and deep learning to understand complex urban systems. My research connects risk assessment and process simulation with scenario evaluation and design optimization, supporting practical decisions for resilient infrastructure.</p>
   </div>

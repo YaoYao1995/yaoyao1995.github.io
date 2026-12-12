@@ -1,12 +1,13 @@
 """Offline regression checks for the citation refresh HTTP/validation boundary."""
 import copy
-from contextlib import ExitStack
+from contextlib import ExitStack, chdir, redirect_stdout
 from datetime import datetime, timezone
 import importlib.util
 import io
 import json
 from pathlib import Path
 import re
+from tempfile import TemporaryDirectory
 import traceback
 import unittest
 from unittest.mock import Mock, mock_open, patch
@@ -139,7 +140,7 @@ class ScholarValidationTests(unittest.TestCase):
 
 class ScholarPaginationTests(unittest.TestCase):
     def test_complete_profiles_across_page_boundaries(self):
-        for total in (100, 101, 200, 201, 300):
+        for total in (100, 101, 200, 201, 300, 1000):
             with self.subTest(total=total):
                 offsets = list(range(0, total, 100))
                 pages = [profile_page(start, min(100, total - start), more=start + 100 < total)
@@ -151,6 +152,13 @@ class ScholarPaginationTests(unittest.TestCase):
                 self.assertEqual(requested_offsets(opener), offsets)
                 self.assertIn(SCHOLAR_ID + ":paper" + str(total - 1).zfill(4),
                               result["publications"])
+
+    def test_unfinished_last_allowed_page_never_publishes_a_partial_archive(self):
+        pages = [profile_page(start, 100, more=True) for start in range(0, 1000, 100)]
+        opener = page_sequence_opener(pages)
+        with self.assertRaisesRegex(main.ScholarFetchError, "page limit"):
+            main.fetch_scholar(SCHOLAR_ID, opener=opener, sleeper=Mock())
+        self.assertEqual(requested_offsets(opener), list(range(0, 1000, 100)))
 
     def test_exact_page_totals_allow_an_explicit_empty_terminal_page(self):
         for total in (100, 200):
@@ -356,6 +364,100 @@ class CatalogNewsTests(unittest.TestCase):
         self.assertEqual(verified["year"], 2025)
         self.assertEqual(verified["citations"], 7)
         self.assertIn("catalog_added_at", verified)
+
+
+class ArchiveGrowthTests(unittest.TestCase):
+    """Exercise real parsing, enrichment and file output with no network or API key."""
+
+    @staticmethod
+    def year_for(number):
+        return 2026 if number < 28 else 2027 if number < 128 else 2028
+
+    def refresh(self, previous, total, stamp, *, fail_metadata=False):
+        # The baseline contains 17 formal papers and 11 unverified records.
+        # All subsequent additions are formal papers, 100 per year.
+        pages = []
+        for start in range(0, total, 100):
+            end = min(start + 100, total)
+            page = profile_page(start, end - start, more=end < total)
+            numbers = iter(range(start, end))
+
+            def fill_row(match):
+                n = next(numbers)
+                return (match.group().replace("Flood forecasting", f"Archive test {n}")
+                        .replace("2026", str(self.year_for(n))))
+
+            page = re.sub(r'<tr class="gsc_a_tr">.*?</tr>', fill_row, page, flags=re.S)
+            pages.append(page.replace("1,234", str(1000 + total)))
+        opener = page_sequence_opener(pages)
+
+        def metadata(url):
+            if url.endswith("/gs_data.json"):
+                return copy.deepcopy(previous)
+            if fail_metadata:
+                raise TimeoutError("Offline metadata outage")
+            title = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["query.title"][0]
+            n = int(title.split()[-1])
+            record = {"title": [title], "DOI": f"10.1234/test-{n}",
+                      "published": {"date-parts": [[self.year_for(n), 1, 1]]},
+                      "author": [{"family": "Yao", "given": "Yao"}],
+                      "type": "journal-article" if n % 2 else "proceedings-article",
+                      "container-title": ["Journal of Hydrology" if n % 2 else "AAAI Conference"]}
+            return {"message": {"items": [] if 17 <= n < 28 else [record]}}
+
+        env = {"GITHUB_REPOSITORY": "test/site", "GOOGLE_SCHOLAR_ID": SCHOLAR_ID,
+               "GITHUB_EVENT_NAME": "schedule", "SERPAPI_KEY": "offline-only"}
+        with TemporaryDirectory() as tmp, chdir(tmp), redirect_stdout(io.StringIO()), \
+             patch.dict(main.os.environ, env, clear=True), \
+             patch.object(main, "_serpapi_open", opener), \
+             patch.object(main, "get_json", side_effect=metadata) as lookup, \
+             patch.object(main.time, "sleep"), patch("signal.signal"), patch("signal.alarm"), \
+             patch.object(main, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = datetime.fromisoformat(stamp)
+            if fail_metadata:
+                with self.assertRaisesRegex(RuntimeError, "Metadata unavailable"):
+                    main.main()
+                self.assertFalse(Path("results/gs_data.json").exists())
+                return
+            main.main()
+            snapshot = json.loads(Path("results/gs_data.json").read_text())
+            badge = json.loads(Path("results/gs_data_shieldsio.json").read_text())
+        self.assertEqual(requested_offsets(opener), list(range(0, total, 100)))
+        self.assertEqual(len(snapshot["publications"]), total)
+        self.assertEqual(snapshot["citedby"], 1000 + total)
+        self.assertEqual(badge["message"], str(1000 + total))
+        self.assertEqual(lookup.call_count, 1 + total - len(previous.get("verified_publications", {})))
+        self.assertNotIn("offline-only", json.dumps(snapshot))
+        return snapshot
+
+    def test_rollover_additions_rechecks_and_failed_week(self):
+        seed = {"scholar_id": SCHOLAR_ID, "citedby": 42, "publications": {
+            SCHOLAR_ID + ":paper0000": {"bib": {"title": "Archive test 0"}, "num_citations": 42}
+        }}
+        baseline = self.refresh(seed, 28, "2026-12-28T00:17:00+00:00")
+        self.assertEqual(len(baseline["verified_publications"]), 17)
+        # Migrate historical papers with unknown first-seen times.
+        baseline.pop("catalog_first_seen")
+        for paper in baseline["verified_publications"].values():
+            paper.pop("catalog_added_at")
+        first = "2027-01-04T00:17:00+00:00"
+        for added in (20, 21, 50, 100):
+            with self.subTest(new_papers=added):
+                snapshot = self.refresh(baseline, 28 + added, first)
+                papers = list(snapshot["verified_publications"].values())
+                self.assertEqual(len(papers), 17 + added)
+                self.assertEqual(len({p["url"] for p in papers}), len(papers))
+                self.assertEqual(sum(p["year"] == 2027 for p in papers), added)
+                self.assertTrue(all(p.get("catalog_added_at") ==
+                                    (first if p["year"] == 2027 else None) for p in papers))
+        again = self.refresh(snapshot, 128, "2027-01-11T00:17:00+00:00")
+        self.assertEqual(again["catalog_first_seen"], snapshot["catalog_first_seen"])
+        self.refresh(again, 129, "2028-01-03T00:17:00+00:00", fail_metadata=True)
+        later = self.refresh(again, 228, "2028-01-04T00:17:00+00:00")
+        papers = list(later["verified_publications"].values())
+        self.assertEqual(len(papers), 217)
+        self.assertEqual(sum(p["year"] == 2028 for p in papers), 100)
+        self.assertEqual(sum(p.get("catalog_added_at") == first for p in papers), 100)
 
 
 class CurrentWeekTests(unittest.TestCase):

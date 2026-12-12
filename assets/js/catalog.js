@@ -7,29 +7,33 @@
   const tools = catalog.querySelector('.library-tools');
   const allFilters = Array.from(tools.querySelectorAll('[data-filter]'));
   const finder = tools.querySelector('input');
-  const expand = tools.querySelector('.expand');
+  const resultCount = tools.querySelector('.result-count');
+  const NEWS_LIMIT = 5;
+  const RECENT_YEARS = 5;
+  const AUTO_OPEN_LIMIT = 5;
+  const PAGE_SIZE = 20;
+  const titles = new Intl.Collator('en', {numeric:true});
   const scholarId = new URL(catalog.dataset.scholar).searchParams.get('user');
-  const currentYear = Number(new Intl.DateTimeFormat('en', {year: 'numeric', timeZone: 'Asia/Shanghai'}).format(new Date()));
-  const templates = [['🥳 Delighted to share our work: ','!'],['🎉 Excited to introduce ','!'],['✨ A research highlight to share: ','.'],['📚 From our research collection: ','.'],['🥳 Happy to put the spotlight on ','!'],['🔎 Take a closer look at ','.'],['🎊 Celebrating the work behind ','!'],['💡 Explore the ideas in ','.'],['📖 A contribution we are pleased to share: ','.'],['🙌 Proud to share ',' with you!'],['✨ In the research spotlight: ','.'],['🎉 Here is a piece of our research journey: ','!'],['🔬 Discover our work on ','.'],['🥳 A little research celebration for ','!'],['📚 On our reading list: ','.'],['💬 We would love to hear your thoughts on ','.'],['🌟 Highlighting a contribution from our team: ','.'],['🎊 A moment to celebrate ','!'],['💡 Curious about our research? Explore ','.'],['📖 For a closer look at our work, read ','.'],['🙌 Sharing a chapter of our research story: ','.'],['✨ An invitation to explore ','.'],['🔎 Behind this title is a research journey: ','.'],['🎉 Pleased to bring you ','!'],['🥳 Here is some research worth sharing: ','!']];
   const element = (type, cls, text) => {
     const el = document.createElement(type);
     if (cls) el.className = cls;
     if (text !== undefined) el.textContent = text;
     return el;
   };
+  function icon(id) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const use = document.createElementNS(svg.namespaceURI, 'use');
+    use.setAttribute('href', '#' + id);
+    svg.setAttribute('aria-hidden', 'true');
+    svg.append(use);
+    return svg;
+  }
   function outbound(paper, label, cls, arrow = true) {
     const link = element('a', cls, label);
     link.href = paper.url;
     link.target = '_blank';
     link.rel = 'noopener';
-    if (arrow) {
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      const use = document.createElementNS(svg.namespaceURI, 'use');
-      use.setAttribute('href', '#out');
-      svg.setAttribute('aria-hidden', 'true');
-      svg.append(use);
-      link.append(svg);
-    }
+    if (arrow) link.append(icon('out'));
     return link;
   }
   function shuffled(list) {
@@ -74,14 +78,20 @@
       throw new Error('Verified catalog unavailable');
     }
     const seen = new Set();
+    const now = Date.now();
     return Object.values(data.verified_publications).filter(p => {
-      if (!p || !p.title || !p.venue || !['journal','conference'].includes(p.kind) ||
-          !Number.isInteger(p.year) || !safeLink(p.url)) return false;
-      const key = p.url.toLowerCase();
+      if (!p || typeof p.title !== 'string' || !p.title.trim() || !p.venue ||
+          !['journal','conference'].includes(p.kind) || !Number.isInteger(p.year) ||
+          typeof p.url !== 'string' || !safeLink(p.url)) return false;
+      const key = p.url.trim().replace(/\/+$/, '').toLowerCase();
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
-    }).sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+    }).map(p => {
+      const date = Date.parse(p.catalog_added_at);
+      return {...p, added: date > 0 && date <= now ? date : 0};
+    }).sort((a, b) => b.year - a.year || b.added - a.added ||
+      titles.compare(a.title, b.title) || titles.compare(a.url, b.url));
   }
   function authors(names) {
     const line = element('p', 'paper-authors');
@@ -102,48 +112,27 @@
       stamp.textContent = formatDate.format(fetched);
       sync.hidden = false;
     }
-    // Only verified entries may appear here. A backfilled work retains its original year.
-    const now = Date.now();
-    const added = p => Date.parse(p.catalog_added_at) || 0;
-    const recentlyAdded = p => added(p) <= now && added(p) >= now - 90 * 86400000;
-    const recent = papers.filter(p => recentlyAdded(p) || p.year === currentYear);
-    const updates = recent.length
-      ? recent.sort((a,b) => added(b) - added(a) || b.year - a.year)
-      : papers.slice(0, 1);
-    const next = deck(templates);
+    // Keep the original publication year for backfills. Older catalog entries have
+    // no first-seen timestamp, so only the newest year can supply undated items.
+    const updates = papers.filter(p => p.added || p.year === papers[0].year)
+      .sort((a, b) => b.added - a.added).slice(0, NEWS_LIMIT);
     const fragment = document.createDocumentFragment();
     if (!updates.length) fragment.append(element('p','scholar-note','No verified publications to display yet.'));
-    updates.forEach((p, i) => {
+    updates.forEach(p => {
       const item = element('article','news-item');
-      item.hidden = i >= 3;
-      const line = element('p','news-line');
-      const title = outbound(p, p.title, 'news-paper', false);
-      if (recentlyAdded(p)) {
-        const intro = element('span','news-intro','Added to the publication list · ');
-        const date = element('time','',formatDate.format(added(p)));
-        date.dateTime = new Date(added(p)).toISOString();
-        intro.append(date);
-        line.append(intro, title);
-      } else {
-        const [start, end] = next();
-        const intro = recent.length ? start.trim().replace(/^\S+\s+/,'') : 'Most recent publication';
-        line.append(element('span','news-intro',intro), '“', title, recent.length ? '”' + end : '”');
+      const meta = metadata(p);
+      if (p.added) {
+        const date = element('time', '', formatDate.format(p.added));
+        date.dateTime = new Date(p.added).toISOString();
+        const stamp = element('span','news-date','Added ');
+        stamp.append(date);
+        meta.append(stamp);
       }
-      item.append(metadata(p), line);
+      const line = element('p','news-line');
+      line.append(outbound(p, p.title, 'news-paper', false));
+      item.append(meta, line);
       fragment.append(item);
     });
-    if (updates.length > 3) {
-      const toggle = element('button','news-more','Show all updates (' + updates.length + ')');
-      toggle.type = 'button';
-      toggle.setAttribute('aria-expanded','false');
-      toggle.addEventListener('click', () => {
-        const open = toggle.getAttribute('aria-expanded') !== 'true';
-        news.querySelectorAll('.news-item').forEach((item, i) => { item.hidden = !open && i >= 3; });
-        toggle.setAttribute('aria-expanded',String(open));
-        toggle.textContent = open ? 'Show fewer updates' : 'Show all updates (' + updates.length + ')';
-      });
-      fragment.append(toggle);
-    }
     news.replaceChildren(fragment);
   }
 
@@ -199,63 +188,129 @@
     row.append(meta, main, open);
     return row;
   }
+  const publicationCount = n => n + (n === 1 ? ' publication' : ' publications');
+  function paperList(papers) {
+    const list = element('ul','scholar-list');
+    list.append(...papers.map(paperItem));
+    return list;
+  }
+  // Use native disclosures for keyboard and screen-reader support. Only the
+  // active panel owns its contents, including when switching to an older year.
+  function accordion() {
+    let active;
+    return (cls, summary, content, initiallyOpen = false) => {
+      const details = element('details', cls);
+      details.append(summary);
+      function show() {
+        if (active) {
+          active.open = false;
+          active.lastElementChild.remove();
+        }
+        active = details;
+        details.append(content());
+      }
+      if (initiallyOpen) {
+        details.open = true;
+        show();
+      }
+      details.addEventListener('toggle', () => {
+        if (!details.isConnected) return;
+        if (!details.open) {
+          if (active === details) {
+            active = null;
+            // Leave the focused summary in place for keyboard users.
+            summary.nextElementSibling.remove();
+          }
+          return;
+        }
+        if (active === details) return;
+        show();
+        // Closing a long list above can move the new heading behind the navbar.
+        const rect = summary.getBoundingClientRect();
+        if (rect.top < document.querySelector('.topbar').offsetHeight || rect.bottom > innerHeight - 90) {
+          summary.scrollIntoView({behavior:'instant',block:'start'});
+        }
+      });
+      return details;
+    };
+  }
+  function yearContent(entries) {
+    if (entries.length <= PAGE_SIZE) return paperList(entries);
+    const ranges = element('div','paper-ranges');
+    const range = accordion();
+    for (let start = 0; start < entries.length; start += PAGE_SIZE) {
+      const end = Math.min(start + PAGE_SIZE, entries.length);
+      const heading = element('summary');
+      const label = end === start + 1 ? 'Paper ' + end : 'Papers ' + (start + 1) + '–' + end;
+      const action = element('span','range-action');
+      action.append(icon('down'), element('span','when-closed','Expand'), element('span','when-open','Collapse'));
+      heading.append(element('span','range-label',label), action);
+      ranges.append(range('paper-range',heading,() => paperList(entries.slice(start,end))));
+    }
+    return ranges;
+  }
   function renderLibrary(papers) {
     let filter = 'all';
     const normalize = value => value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[‐‑–—]/g,'-').replace(/\s+/g,' ').trim();
     const records = papers.map(p => ({
-      p, keywords:normalize([p.title,p.authors,p.venue,p.venue_short,p.year].join(' ')), row:paperItem(p)
+      p, keywords:normalize([p.title,p.authors,p.venue,p.venue_short,p.year].join(' '))
     }));
-    const years = [...new Set(papers.map(p => p.year))];
-    const groups = years.map((year, index) => {
-      const details = element('details');
-      details.open = index < 2;
-      const summary = element('summary','',year);
-      const count = element('span','year-count');
-      summary.append(count);
-      const list = element('ul','scholar-list');
-      const entries = records.filter(e => e.p.year === year);
-      list.append(...entries.map(e => e.row));
-      details.append(summary,list);
-      return {details, entries, count};
+    const newest = papers[0].year, oldest = papers[papers.length - 1].year;
+    const period = oldest === newest ? newest : oldest + '–' + newest;
+    document.querySelector('.research-archive span').textContent = publicationCount(papers.length) + ' · ' + period;
+    function clear() {
+      filter = 'all';
+      finder.value = '';
+      apply();
+    }
+    document.querySelectorAll('.archive-link').forEach(link => {
+      link.hidden = false;
+      link.addEventListener('click', clear);
     });
     const empty = element('p','scholar-note','No matching publications.');
     const reset = element('button','reset-search','Clear filters');
     reset.type = 'button';
     empty.append(reset);
-    const visible = () => groups.filter(g => !g.details.hidden);
-    function updateToggle() {
-      const shown = visible();
-      expand.hidden = !shown.length;
-      expand.textContent = shown.every(g => g.details.open) ? 'Collapse all' : 'Expand all';
-    }
     function apply() {
       const query = normalize(finder.value);
-      const searching = !!query || filter !== 'all';
-      groups.forEach(({entries,details,count}, index) => {
-        let n = 0;
-        entries.forEach(({p,row,keywords}) => {
-          row.hidden = (filter !== 'all' && p.kind !== filter) || !keywords.includes(query);
-          if (!row.hidden) n++;
-        });
-        count.textContent = n + (n === 1 ? ' publication' : ' publications');
-        details.hidden = !n;
-        details.open = searching ? !!n : index < 2;
-      });
-      empty.hidden = !!visible().length;
+      const years = new Map();
+      let total = 0;
+      for (const {p,keywords} of records) {
+        if ((filter !== 'all' && p.kind !== filter) || !keywords.includes(query)) continue;
+        if (!years.has(p.year)) years.set(p.year, []);
+        years.get(p.year).push(p);
+        total++;
+      }
+      const fragment = document.createDocumentFragment();
+      const firstYear = Array.from(years.keys()).pop();
+      const yearPanel = accordion();
+      let earlier, index = 0;
+      for (const [year,entries] of years) {
+        if (index === RECENT_YEARS && years.size > RECENT_YEARS + 1) {
+          earlier = element('details','earlier-years');
+          const summary = element('summary','', 'Earlier years');
+          summary.append(element('span','year-count', firstYear + '–' + year), icon('down'));
+          earlier.append(summary);
+          fragment.append(earlier);
+        }
+        const heading = element('summary','',year);
+        heading.append(element('span','year-count',publicationCount(entries.length)),icon('down'));
+        // Open the latest small list or its range picker. A mid-sized list
+        // stays folded until requested, unless the visitor is searching.
+        const open = index === 0 && (!!query || filter !== 'all' || entries.length <= AUTO_OPEN_LIMIT || entries.length > PAGE_SIZE);
+        const panel = yearPanel('publication-year',heading,() => yearContent(entries),open);
+        panel.dataset.year = year;
+        (earlier || fragment).append(panel);
+        index++;
+      }
+      if (!total) fragment.append(empty);
+      library.replaceChildren(fragment);
+      resultCount.textContent = total === papers.length ? publicationCount(total) : total + ' of ' + publicationCount(papers.length);
       allFilters.forEach(btn => btn.setAttribute('aria-pressed',String(filter === btn.dataset.filter)));
-      updateToggle();
     }
-    expand.addEventListener('click', () => {
-      const shown = visible();
-      const open = !shown.every(g => g.details.open);
-      shown.forEach(g => {g.details.open = open;});
-      updateToggle();
-    });
-    groups.forEach(g => g.details.addEventListener('toggle',updateToggle));
     allFilters.forEach(btn => btn.addEventListener('click', () => {filter = btn.dataset.filter;apply();}));
     finder.addEventListener('input', apply);
-    reset.addEventListener('click', () => {filter = 'all';finder.value = '';apply();finder.focus();});
-    library.replaceChildren(...groups.map(g => g.details), empty);
+    reset.addEventListener('click', () => {clear(); finder.focus();});
     tools.hidden = false;
     apply();
   }
@@ -263,14 +318,15 @@
     const papers = verifiedPapers(data);
     if (Number.isInteger(data.citedby) && data.citedby >= 0) {
       const badge = document.querySelector('#scholar-total');
-      badge.setAttribute('aria-label',data.citedby + ' citations on Google Scholar');
+      const citations = data.citedby.toLocaleString('en-US');
+      badge.setAttribute('aria-label',citations + ' citations on Google Scholar');
       badge.title = 'Google Scholar citations across all works';
       const labelNode = badge.querySelector('.citation-label');
       labelNode.textContent = 'citations on Google Scholar';
-      labelNode.before(element('span','citation-value',data.citedby));
+      labelNode.before(element('span','citation-value',citations));
       const total = document.querySelector('.profile-citations');
-      total.textContent = data.citedby.toLocaleString('en-US');
-      total.parentElement.setAttribute('aria-label', 'Google Scholar, ' + data.citedby + ' citations');
+      total.textContent = citations;
+      total.parentElement.setAttribute('aria-label', 'Google Scholar, ' + citations + ' citations');
       total.title = 'Total citations on Google Scholar';
       total.hidden = false;
     }

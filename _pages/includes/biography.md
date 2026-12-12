@@ -2,12 +2,12 @@
   <div class="bio-intro">
     <p class="eyebrow">About me</p>
     <h2 id="biography-heading" class="section-title">Background</h2>
-    <!-- Local copies replace three retired CDN assets.
-         Sources: https://en.wikipedia.org/wiki/File:Chongqing_University_Logo.png
+    <!-- CQU: official VIS handbook, full-color mark (p. 01), CQU Blue (p. 06).
+         https://www.cqu.edu.cn/xqgk/xxjj.htm
          https://commons.wikimedia.org/wiki/File:Tsinghua_University_Logo.svg
          https://en.wikipedia.org/wiki/File:Beihang_University_logo.svg -->
     <nav class="profile-universities" aria-label="Current institution and education">
-<a target="_blank" rel="noopener" class="university" href="https://www.cqu.edu.cn/"><span class="university__seal"><img src="/images/cqu-emblem.png" alt="Chongqing University emblem" width="36" height="36"></span><span><span class="university__name">Chongqing University</span><span class="university__context">Current faculty · since 2026</span></span></a>
+<a target="_blank" rel="noopener" class="university" href="https://www.cqu.edu.cn/"><span class="university__seal"><img src="/images/cqu-emblem.svg" alt="Chongqing University emblem" width="36" height="36"></span><span><span class="university__name">Chongqing University</span><span class="university__context">Current faculty · since 2026</span></span></a>
 <a target="_blank" rel="noopener" class="university" href="https://www.tsinghua.edu.cn/"><span class="university__seal"><img src="/images/tsinghua-emblem.png" alt="Tsinghua University emblem" width="36" height="36"></span><span><span class="university__name">Tsinghua University</span><span class="university__context">Ph.D. 2024 · Master's 2019</span></span></a>
 <a target="_blank" rel="noopener" class="university" href="https://www.buaa.edu.cn/"><span class="university__seal"><img src="/images/beihang-emblem.png" alt="Beihang University emblem" width="36" height="36"></span><span><span class="university__name">Beihang University</span><span class="university__context">Bachelor's 2015</span></span></a>
 </nav>

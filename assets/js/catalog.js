@@ -90,54 +90,70 @@
     });
     return line;
   }
-  function renderNews(papers) {
+  const formatDate = new Intl.DateTimeFormat('en-GB', {
+    day:'numeric', month:'short', year:'numeric', timeZone:'Asia/Shanghai'
+  });
+  function renderNews(papers, checkedAt) {
+    const sync = document.querySelector('.news-sync');
+    const fetched = Date.parse(checkedAt);
+    if (Number.isFinite(fetched)) {
+      const stamp = sync.querySelector('time');
+      stamp.dateTime = new Date(fetched).toISOString();
+      stamp.textContent = formatDate.format(fetched);
+      sync.hidden = false;
+    }
+    // Only verified entries may appear here. A backfilled work retains its original year.
+    const now = Date.now();
+    const added = p => Date.parse(p.catalog_added_at) || 0;
+    const recentlyAdded = p => added(p) <= now && added(p) >= now - 90 * 86400000;
+    const recent = papers.filter(p => recentlyAdded(p) || p.year === currentYear);
+    const updates = recent.length
+      ? recent.sort((a,b) => added(b) - added(a) || b.year - a.year)
+      : papers.slice(0, 1);
     const next = deck(templates);
     const fragment = document.createDocumentFragment();
-    const latest = papers.filter(p => p.year === currentYear);
-    if (!latest.length) fragment.append(element('p','scholar-note','No publication updates for ' + currentYear + ' yet.'));
-    latest.forEach(p => {
+    if (!updates.length) fragment.append(element('p','scholar-note','No verified publications to display yet.'));
+    updates.forEach((p, i) => {
       const item = element('article','news-item');
-      const [start, end] = next();
+      item.hidden = i >= 3;
       const line = element('p','news-line');
-      const intro = element('span','news-intro', start.trim().replace(/^\S+\s+/,''));
       const title = outbound(p, p.title, 'news-paper', false);
-      line.append(intro, '“', title, '”' + end);
+      if (recentlyAdded(p)) {
+        const intro = element('span','news-intro','Added to the publication list · ');
+        const date = element('time','',formatDate.format(added(p)));
+        date.dateTime = new Date(added(p)).toISOString();
+        intro.append(date);
+        line.append(intro, title);
+      } else {
+        const [start, end] = next();
+        const intro = recent.length ? start.trim().replace(/^\S+\s+/,'') : 'Most recent publication';
+        line.append(element('span','news-intro',intro), '“', title, recent.length ? '”' + end : '”');
+      }
       item.append(metadata(p), line);
       fragment.append(item);
     });
+    if (updates.length > 3) {
+      const toggle = element('button','news-more','Show all updates (' + updates.length + ')');
+      toggle.type = 'button';
+      toggle.setAttribute('aria-expanded','false');
+      toggle.addEventListener('click', () => {
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        news.querySelectorAll('.news-item').forEach((item, i) => { item.hidden = !open && i >= 3; });
+        toggle.setAttribute('aria-expanded',String(open));
+        toggle.textContent = open ? 'Show fewer updates' : 'Show all updates (' + updates.length + ')';
+      });
+      fragment.append(toggle);
+    }
     news.replaceChildren(fragment);
   }
-  // A decorative family of elevation contours, seeded by the paper URL.
-  // These lines are original artwork, independent of the research data.
-  function contourPlate(svg, url) {
-    let hash = 7;
-    for (const ch of url) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
-    const phase = (hash % 997) / 997 * Math.PI * 2;
-    const ns = svg.namespaceURI;
-    const curves = document.createElementNS(ns,'g');
-    const cx = 407 + 27*Math.sin(phase), cy = 218 + 22*Math.cos(phase);
-    for (let k=0;k<46;k++) {
-      const r = 38 + k * 7.2;
-      const commands = [];
-      for (let step=0;step<=100;step++) {
-        const a = step*Math.PI/50;
-        const offset = .36 + Math.min(.64,k/24);
-        const flow = a + phase * .52 + k*.013;
-        const radius = r * (1 + offset*(.169*Math.cos(3*flow) + .056*Math.sin(5*a+phase) + .11*Math.cos(2*a+phase)));
-        const x = cx + Math.cos(a) * radius * 1.2 + .36 * Math.sin(a) * radius;
-        const y = cy + Math.sin(a) * radius * .76 - .36 * Math.cos(a) * radius;
-        commands.push((step ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1));
-      }
-      const stroke = document.createElementNS(ns,'path');
-      stroke.setAttribute('d',commands.join('')+'Z');
-      stroke.setAttribute('opacity',String(k % 5 === 0 ? .85 : .51));
-      curves.append(stroke);
-    }
-    const dot = document.createElementNS(ns,'circle');
-    dot.setAttribute('cx',cx);dot.setAttribute('cy',cy);dot.setAttribute('r',17);
-    dot.setAttribute('fill','#ff6331');dot.setAttribute('stroke','none');
-    curves.append(dot);
-    svg.replaceChildren(curves);
+
+  // The illustration is decorative. Its colour and orientation are stable for each paper.
+  function orientOrbit(panel, url) {
+    let seed = 17;
+    for (const c of url) seed = (seed * 31 + c.codePointAt(0)) >>> 0;
+    panel.style.setProperty('--hue', (seed % 54 - 27) + 'deg');
+    panel.style.setProperty('--lean', ((seed >>> 6) % 15 - 7) + 'deg');
+    panel.style.setProperty('--orbit-y', (40 + (seed >>> 12) % 22) + '%');
   }
   function renderSpotlight(papers) {
     const panel = catalog.querySelector('.spotlight');
@@ -151,11 +167,22 @@
       const piece = element('div','story-change');
       piece.append(title, metadata(p));
       story.replaceChildren(piece);
-      contourPlate(panel.querySelector('.contours'),p.url);
+      orientOrbit(panel,p.url);
+      const beam = panel.querySelector('.scan-beam');
+      beam.classList.remove('sweep');
+      // Restart a single short light pass when the paper changes.
+      requestAnimationFrame(() => requestAnimationFrame(() => beam.classList.add('sweep')));
     }
     if (!papers.length) return;
     button.hidden = papers.length < 2;
     button.addEventListener('click', show);
+    panel.addEventListener('pointermove', event => {
+      if (event.pointerType === 'touch' || document.documentElement.dataset.paused === 'true' ||
+          matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const rect = panel.getBoundingClientRect();
+      panel.style.setProperty('--spark-x', 100 * (event.clientX - rect.left) / rect.width + '%');
+      panel.style.setProperty('--spark-y', 100 * (event.clientY - rect.top) / rect.height + '%');
+    }, {passive:true});
     show();
     panel.hidden = false;
   }
@@ -247,7 +274,7 @@
       total.title = 'Total citations on Google Scholar';
       total.hidden = false;
     }
-    renderNews(papers);
+    renderNews(papers,data.updated);
     if (papers.length) {
       renderLibrary(papers);
       renderSpotlight(papers);

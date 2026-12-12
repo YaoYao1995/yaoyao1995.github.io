@@ -2,8 +2,9 @@
   <div class="wrap news-grid">
     <div class="news-header">
       <h2 id="news-heading" class="section-title">News</h2>
-      <p>New publications &amp; research milestones</p>
+      <p>Latest additions to the publication list</p>
       <p class="news-sync" hidden><svg aria-hidden="true"><use href="#scholar"/></svg> <span>Scholar updated <time></time></span></p>
+      <a class="archive-link news-archive" href="#publication-index" hidden>View all publications <svg aria-hidden="true"><use href="#right"/></svg></a>
     </div>
     <div id="scholar-news" aria-live="polite"><p class="scholar-note">Loading publication updates…</p></div>
   </div>
@@ -21,15 +22,15 @@
     <div class="spotlight-tools"><h3 class="eyebrow" id="recommendation"><span aria-hidden="true" class="signal-mark"></span>In the spotlight</h3><button class="shuffle" type="button"><svg aria-hidden="true"><use href="#shuffle"/></svg> Another paper</button></div>
     <div id="spotlight-story" aria-live="polite"></div>
   </section>
-  <div class="library-tools" hidden>
+  <div class="library-tools" id="publication-index" tabindex="-1" hidden>
     <div role="group" class="filters" aria-label="Publication type">
       <button data-filter="all" type="button" aria-pressed="true">All</button>
       <button data-filter="journal" type="button" aria-pressed="false">Journals</button>
       <button data-filter="conference" type="button" aria-pressed="false">Conferences</button>
     </div>
     <label class="finder"><svg aria-hidden="true"><use href="#search"/></svg><input type="search" placeholder="Search publications" aria-label="Search by title, author, venue or year"></label>
-    <button class="expand" type="button">Expand all</button>
+    <span class="result-count" role="status" aria-atomic="true"></span>
   </div>
-  <div id="formal-publications" aria-live="polite"><p class="scholar-note">Loading publications…</p></div>
+  <div id="formal-publications"><p class="scholar-note">Loading publications…</p></div>
   <noscript><p>View my publications on <a href="{{ site.author.googlescholar }}">Google Scholar</a>.</p></noscript>
 </section>

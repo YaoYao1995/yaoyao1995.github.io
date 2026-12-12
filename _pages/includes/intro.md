@@ -40,11 +40,13 @@
 <section class="wrap research paper-section" id="research" aria-labelledby="research-title">
   <div class="research-intro">
     <div>
-      <p class="eyebrow">Research approach</p>
       <h2 id="research-title" class="section-title">Research <em>focus</em></h2>
       <a class="archive-link research-archive" href="#publication-index" hidden><span></span><svg aria-hidden="true"><use href="#right"/></svg></a>
     </div>
-    <p class="approach">I combine physical modeling, machine learning and deep learning to understand complex urban systems. My research connects risk assessment and process simulation with scenario evaluation and design optimization, supporting practical decisions for resilient infrastructure.</p>
+    <div class="research-statement">
+      <p class="research-question">As disaster risks evolve, how much more room to act can AI give decision-makers?</p>
+      <p class="approach">Starting with urban flood forecasting, I study how much lead time different responses require and how much disruption they can prevent.</p>
+    </div>
   </div>
   <ol class="research-lines" aria-label="Current focus">
     <li class="focus-item">
@@ -52,24 +54,24 @@
         <span class="index">01</span>
         <div class="study-object study-flood"></div>
       </div>
-      <h3>Urban flood prediction</h3>
-      <p>High-resolution nowcasting and coupled surface–drainage modeling.</p>
+      <h3>Flood forecasting &amp; response</h3>
+      <p>Coupling flood models with AI to decide when and where to deploy emergency pumps.</p>
     </li>
     <li class="focus-item">
       <div class="focus-plate" aria-hidden="true">
         <span class="index">02</span>
         <div class="study-object study-infrastructure"></div>
       </div>
-      <h3>Resilient infrastructure</h3>
-      <p>Drainage-network optimization and blue-green infrastructure.</p>
+      <h3>Supply chain resilience</h3>
+      <p>Assessing when rerouting shipments can prevent shortages during transport disruptions.</p>
     </li>
     <li class="focus-item">
       <div class="focus-plate" aria-hidden="true">
         <span class="index">03</span>
         <div class="study-object study-renewal"></div>
       </div>
-      <h3>Urban renewal &amp; decision-making</h3>
-      <p>Building and community renewal, risk reduction and design optimization.</p>
+      <h3>Urban governance &amp; renewal</h3>
+      <p>Prioritizing infrastructure upgrades to reduce risk across neighborhoods within a fixed budget.</p>
     </li>
   </ol>
 </section>

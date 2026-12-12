@@ -9,7 +9,7 @@
     <div id="scholar-news" aria-live="polite"><p class="scholar-note">Loading publication updates…</p></div>
   </div>
 </section>
-<section class="wrap catalog paper-section" id="-publications-categorized-by-research-area" aria-labelledby="publications-heading" data-source="https://raw.githubusercontent.com/{{ site.repository }}/google-scholar-stats/gs_data.json" data-scholar="{{ site.author.googlescholar }}">
+<section class="wrap catalog paper-section" id="-publications-categorized-by-research-area" aria-labelledby="publications-heading" data-source="{% if site.scholar_source %}{{ site.scholar_source }}{% else %}https://raw.githubusercontent.com/{{ site.repository }}/google-scholar-stats/gs_data.json{% endif %}" data-scholar="{{ site.author.googlescholar }}">
   <div class="catalog-heading">
     <div>
       <h2 class="section-title" id="publications-heading">Publications</h2>

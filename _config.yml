@@ -1,5 +1,5 @@
 title: "Yao Yao (姚瑶)"
-description: "Associate Professor at Chongqing University. AI for Science, urban flood prediction, and intelligent decision-making for resilient infrastructure."
+description: "Yao Yao, Associate Professor at Chongqing University. AI for urban flood forecasting, emergency response, supply chain resilience and urban governance."
 repository: "YaoYao1995/yaoyao1995.github.io"
 google_scholar_stats_use_cdn: false
 google_analytics_id: G-2CP4G5T9LP
@@ -44,6 +44,7 @@ exclude:
   - config
   - gulpfile.js
   - log
+  - netlify.toml
   - node_modules
   - package.json
   - tmp

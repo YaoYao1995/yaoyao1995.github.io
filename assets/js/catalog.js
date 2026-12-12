@@ -1,6 +1,7 @@
 /* One verified Scholar snapshot supplies news, recommendations and the archive. */
 (() => {
   'use strict';
+  const {bind} = window.profileLocale;
   const catalog = document.querySelector('.catalog');
   const news = document.querySelector('#scholar-news');
   const library = document.querySelector('#formal-publications');
@@ -14,12 +15,20 @@
   const PAGE_SIZE = 20;
   const titles = new Intl.Collator('en', {numeric:true});
   const scholarId = new URL(catalog.dataset.scholar).searchParams.get('user');
-  const element = (type, cls, text) => {
+  const element = (type, cls, text, zh) => {
     const el = document.createElement(type);
     if (cls) el.className = cls;
-    if (text !== undefined) el.textContent = text;
+    if (zh !== undefined) bind(el, text, zh);
+    else if (text !== undefined) el.textContent = text;
     return el;
   };
+  // Bibliographic data is immutable across locales, including Chinese-language works.
+  const hasHan = text => /\p{Script=Han}/u.test(text);
+  function original(el) {
+    el.translate = false;
+    el.lang = hasHan(el.textContent) ? 'zh-CN' : 'en';
+    return el;
+  }
   function icon(id) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     const use = document.createElementNS(svg.namespaceURI, 'use');
@@ -56,15 +65,18 @@
       return last;
     };
   }
-  const label = p => p.kind === 'journal' ? 'Journal article' : 'Conference paper';
+  const kindLabel = p => p.kind === 'journal'
+    ? element('span','kind','Journal article','期刊论文')
+    : element('span','kind','Conference paper','会议论文');
   function venue(paper) {
-    const el = element('span', 'paper-venue', paper.venue_short || paper.venue);
+    const name = hasHan(paper.venue) ? paper.venue : (paper.venue_short || paper.venue);
+    const el = original(element('span', 'paper-venue', name));
     el.title = paper.venue;
     return el;
   }
   function metadata(paper) {
     const meta = element('p', 'paper-meta');
-    meta.append(venue(paper), element('span', '', paper.year), element('span', '', label(paper)));
+    meta.append(venue(paper), element('span', '', paper.year), kindLabel(paper));
     return meta;
   }
   function safeLink(url) {
@@ -98,18 +110,22 @@
     String(names || '').split(/(Yao Yao)/i).forEach(part => {
       line.append(part.toLowerCase() === 'yao yao' ? element('strong', '', part) : part);
     });
-    return line;
+    return original(line);
   }
-  const formatDate = new Intl.DateTimeFormat('en-GB', {
+  const dateFormat = locale => new Intl.DateTimeFormat(locale, {
     day:'numeric', month:'short', year:'numeric', timeZone:'Asia/Shanghai'
   });
+  const englishDate = dateFormat('en-GB'), chineseDate = dateFormat('zh-CN');
+  function setDate(el, stamp) {
+    el.dateTime = new Date(stamp).toISOString();
+    return bind(el, englishDate.format(stamp), chineseDate.format(stamp));
+  }
+  const noPapers = () => element('p','scholar-note','No verified publications to display yet.','暂无已核验的论文。');
   function renderNews(papers, checkedAt) {
     const sync = document.querySelector('.news-sync');
     const fetched = Date.parse(checkedAt);
     if (Number.isFinite(fetched)) {
-      const stamp = sync.querySelector('time');
-      stamp.dateTime = new Date(fetched).toISOString();
-      stamp.textContent = formatDate.format(fetched);
+      setDate(sync.querySelector('time'), fetched);
       sync.hidden = false;
     }
     // Keep the original publication year for backfills. Older catalog entries have
@@ -117,19 +133,18 @@
     const updates = papers.filter(p => p.added || p.year === papers[0].year)
       .sort((a, b) => b.added - a.added).slice(0, NEWS_LIMIT);
     const fragment = document.createDocumentFragment();
-    if (!updates.length) fragment.append(element('p','scholar-note','No verified publications to display yet.'));
+    if (!updates.length) fragment.append(noPapers());
     updates.forEach(p => {
       const item = element('article','news-item');
       const meta = metadata(p);
       if (p.added) {
-        const date = element('time', '', formatDate.format(p.added));
-        date.dateTime = new Date(p.added).toISOString();
-        const stamp = element('span','news-date','Added ');
+        const date = setDate(element('time'), p.added);
+        const stamp = element('span','news-date','Added ','收录于 ');
         stamp.append(date);
         meta.append(stamp);
       }
       const line = element('p','news-line');
-      line.append(outbound(p, p.title, 'news-paper', false));
+      line.append(original(outbound(p, p.title, 'news-paper', false)));
       item.append(meta, line);
       fragment.append(item);
     });
@@ -152,7 +167,7 @@
     function show() {
       const p = next();
       const title = element('h4','featured-title');
-      title.append(outbound(p, p.title));
+      title.append(original(outbound(p, p.title)));
       const piece = element('div','story-change');
       piece.append(title, metadata(p));
       story.replaceChildren(piece);
@@ -178,17 +193,19 @@
   function paperItem(p) {
     const row = element('li');
     const meta = element('div','venue-block');
-    meta.append(venue(p), element('span','kind', label(p)));
+    meta.append(venue(p), kindLabel(p));
     const main = element('div', 'paper-main');
     const title = element('h3','paper-title');
-    title.append(outbound(p,p.title,'',false));
+    title.append(original(outbound(p,p.title,'',false)));
     main.append(title, authors(p.authors));
     const open = outbound(p, 'Read paper', 'paper-read');
-    open.setAttribute('aria-label', 'Read paper: ' + p.title);
+    bind(open, 'Read paper', '阅读原文');
+    bind(open, 'Read paper: ' + p.title, '阅读原文《' + p.title + '》', 'aria-label');
     row.append(meta, main, open);
     return row;
   }
   const publicationCount = n => n + (n === 1 ? ' publication' : ' publications');
+  const zhCount = n => n + ' 篇论文';
   function paperList(papers) {
     const list = element('ul','scholar-list');
     list.append(...papers.map(paperItem));
@@ -242,9 +259,10 @@
       const end = Math.min(start + PAGE_SIZE, entries.length);
       const heading = element('summary');
       const label = end === start + 1 ? 'Paper ' + end : 'Papers ' + (start + 1) + '–' + end;
+      const zh = '第 ' + (end === start + 1 ? end : (start + 1) + '–' + end) + ' 篇';
       const action = element('span','range-action');
-      action.append(icon('down'), element('span','when-closed','Expand'), element('span','when-open','Collapse'));
-      heading.append(element('span','range-label',label), action);
+      action.append(icon('down'), element('span','when-closed','Expand','展开'), element('span','when-open','Collapse','收起'));
+      heading.append(element('span','range-label',label,zh), action);
       ranges.append(range('paper-range',heading,() => paperList(entries.slice(start,end))));
     }
     return ranges;
@@ -253,11 +271,12 @@
     let filter = 'all';
     const normalize = value => value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[‐‑–—]/g,'-').replace(/\s+/g,' ').trim();
     const records = papers.map(p => ({
-      p, keywords:normalize([p.title,p.authors,p.venue,p.venue_short,p.year].join(' '))
+      p, keywords:normalize([p.title,p.scholar_title,p.authors,p.venue,p.venue_short,p.year].join(' '))
     }));
     const newest = papers[0].year, oldest = papers[papers.length - 1].year;
     const period = oldest === newest ? newest : oldest + '–' + newest;
-    document.querySelector('.research-archive span').textContent = publicationCount(papers.length) + ' · ' + period;
+    bind(document.querySelector('.research-archive span'), publicationCount(papers.length) + ' · ' + period,
+      zhCount(papers.length) + ' · ' + period);
     function clear() {
       filter = 'all';
       finder.value = '';
@@ -267,10 +286,14 @@
       link.hidden = false;
       link.addEventListener('click', clear);
     });
-    const empty = element('p','scholar-note','No matching publications.');
-    const reset = element('button','reset-search','Clear filters');
-    reset.type = 'button';
-    empty.append(reset);
+    function noMatches() {
+      const empty = element('p','scholar-note','No matching publications.','没有匹配的论文。');
+      const reset = element('button','reset-search','Clear filters','清除筛选');
+      reset.type = 'button';
+      reset.addEventListener('click', () => {clear(); finder.focus();});
+      empty.append(reset);
+      return empty;
+    }
     function apply() {
       const query = normalize(finder.value);
       const years = new Map();
@@ -288,13 +311,13 @@
       for (const [year,entries] of years) {
         if (index === RECENT_YEARS && years.size > RECENT_YEARS + 1) {
           earlier = element('details','earlier-years');
-          const summary = element('summary','', 'Earlier years');
+          const summary = element('summary','', 'Earlier years','更早年份');
           summary.append(element('span','year-count', firstYear + '–' + year), icon('down'));
           earlier.append(summary);
           fragment.append(earlier);
         }
         const heading = element('summary','',year);
-        heading.append(element('span','year-count',publicationCount(entries.length)),icon('down'));
+        heading.append(element('span','year-count',publicationCount(entries.length),zhCount(entries.length)),icon('down'));
         // Open the latest small list or its range picker. A mid-sized list
         // stays folded until requested, unless the visitor is searching.
         const open = index === 0 && (!!query || filter !== 'all' || entries.length <= AUTO_OPEN_LIMIT || entries.length > PAGE_SIZE);
@@ -303,14 +326,15 @@
         (earlier || fragment).append(panel);
         index++;
       }
-      if (!total) fragment.append(empty);
+      if (!total) fragment.append(noMatches());
       library.replaceChildren(fragment);
-      resultCount.textContent = total === papers.length ? publicationCount(total) : total + ' of ' + publicationCount(papers.length);
+      bind(resultCount,
+        total === papers.length ? publicationCount(total) : total + ' of ' + publicationCount(papers.length),
+        total === papers.length ? zhCount(total) : '匹配 ' + total + ' / ' + papers.length + ' 篇');
       allFilters.forEach(btn => btn.setAttribute('aria-pressed',String(filter === btn.dataset.filter)));
     }
     allFilters.forEach(btn => btn.addEventListener('click', () => {filter = btn.dataset.filter;apply();}));
     finder.addEventListener('input', apply);
-    reset.addEventListener('click', () => {clear(); finder.focus();});
     tools.hidden = false;
     apply();
   }
@@ -319,22 +343,23 @@
     if (Number.isInteger(data.citedby) && data.citedby >= 0) {
       const badge = document.querySelector('#scholar-total');
       const citations = data.citedby.toLocaleString('en-US');
-      badge.setAttribute('aria-label',citations + ' citations on Google Scholar');
-      badge.title = 'Google Scholar citations across all works';
+      const zhLabel = 'Google Scholar 引用 ' + citations + ' 次';
+      bind(badge, citations + ' citations on Google Scholar', zhLabel, 'aria-label');
+      bind(badge, 'Google Scholar citations across all works', 'Google Scholar 全部成果的引用总数', 'title');
       const labelNode = badge.querySelector('.citation-label');
-      labelNode.textContent = 'citations on Google Scholar';
+      bind(labelNode, 'citations on Google Scholar', '次引用 · Google Scholar');
       labelNode.before(element('span','citation-value',citations));
       const total = document.querySelector('.profile-citations');
       total.textContent = citations;
-      total.parentElement.setAttribute('aria-label', 'Google Scholar, ' + citations + ' citations');
-      total.title = 'Total citations on Google Scholar';
+      bind(total.parentElement, 'Google Scholar, ' + citations + ' citations', zhLabel, 'aria-label');
+      bind(total, 'Total citations on Google Scholar', 'Google Scholar 引用总数', 'title');
       total.hidden = false;
     }
     renderNews(papers,data.updated);
     if (papers.length) {
       renderLibrary(papers);
       renderSpotlight(papers);
-    } else library.replaceChildren(element('p','scholar-note','No verified publications to display yet.'));
+    } else library.replaceChildren(noPapers());
     catalog.classList.add('catalog-ready');
     window.dispatchEvent(new Event('catalog-ready'));
   }
@@ -345,8 +370,9 @@
     .then(render)
     .catch(() => {
       [library,news].forEach(root => {
-        const note = element('p','scholar-note','Publication data is temporarily unavailable. ');
-        note.append(outbound({url:catalog.dataset.scholar},'View Google Scholar ↗','',false));
+        const note = element('p','scholar-note','Publication data is temporarily unavailable. ','论文数据暂时无法加载。');
+        const link = outbound({url:catalog.dataset.scholar},'View Google Scholar ↗','',false);
+        note.append(bind(link,'View Google Scholar ↗','前往 Google Scholar ↗'));
         root.replaceChildren(note);
       });
       window.dispatchEvent(new Event('catalog-ready'));

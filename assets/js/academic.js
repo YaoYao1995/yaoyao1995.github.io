@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const root = document.documentElement;
+  const {bind, choose} = window.profileLocale;
   const nav = document.querySelector('#site-nav');
   const bar = document.querySelector('.topbar');
   const menu = document.querySelector('.menu-trigger');
@@ -16,9 +17,10 @@
   function setMenu(open) {
     nav.classList.toggle('menu-open',open);
     menu.setAttribute('aria-expanded',open);
-    menu.setAttribute('aria-label',open ? 'Close navigation' : 'Open navigation');
+    bind(menu, open ? 'Close navigation' : 'Open navigation', open ? '关闭导航' : '打开导航', 'aria-label');
     if (!open) more.open = false;
   }
+  setMenu(false);
   menu.addEventListener('click', event => {
     const opening = !nav.classList.contains('menu-open');
     setMenu(opening);
@@ -49,8 +51,8 @@
     const status = card.querySelector('.copy-status');
     const setCopied = value => {
       copy.querySelector('use').setAttribute('href', value ? '#check' : '#copy');
-      copy.querySelector('span').textContent = value ? 'Copied' : 'Copy';
-      copy.setAttribute('aria-label',value ? 'Email address copied' : 'Copy email address');
+      bind(copy.querySelector('span'), value ? 'Copied' : 'Copy', value ? '已复制' : '复制');
+      bind(copy, value ? 'Email address copied' : 'Copy email address', value ? '邮箱地址已复制' : '复制邮箱地址', 'aria-label');
     };
     let owner, restore;
     document.querySelectorAll('[data-contact]').forEach(trigger => {
@@ -80,7 +82,7 @@
         await navigator.clipboard.writeText(address.textContent.trim());
         if (!card.open) return;
         setCopied(true);
-        status.textContent = 'Email address copied.';
+        status.textContent = choose('Email address copied.', '邮箱地址已复制。');
         restore = setTimeout(() => {setCopied(false);status.textContent = '';},2800);
       } catch (_) {
         // Select the real address if the browser disallows clipboard writes.
@@ -88,7 +90,7 @@
         const range = document.createRange();
         range.selectNodeContents(address);
         selection.removeAllRanges(); selection.addRange(range);
-        status.textContent = 'Address selected. Use Copy on your device.';
+        status.textContent = choose('Address selected. Use Copy on your device.', '已选中邮箱地址，请使用设备的复制功能。');
       }
     });
   }
@@ -112,6 +114,7 @@
   function queueNav() {if (!scrollFrame) scrollFrame = requestAnimationFrame(updateNav);}
   window.addEventListener('scroll',queueNav,{passive:true});
   window.addEventListener('resize',queueNav);
+  window.addEventListener('profile-language',queueNav);
   window.addEventListener('catalog-ready',() => {
     queueNav();
     if (!location.hash || visited) return;
@@ -125,8 +128,9 @@
   function themeState() {
     const night = root.dataset.theme === 'night';
     const hint = 'Switch to ' + (night ? 'day' : 'night') + ' view';
-    theme.setAttribute('aria-label',hint);
-    theme.title = hint;
+    const zh = night ? '切换到日间模式' : '切换到夜间模式';
+    bind(theme, hint, zh, 'aria-label');
+    bind(theme, hint, zh, 'title');
     document.querySelector('meta[name="theme-color"]').content = night ? '#001029' : '#f6f0e9';
     root.classList.add(night ? 'night-loaded' : 'day-loaded');
   }
@@ -216,8 +220,9 @@
   function motionState() {
     const paused = root.dataset.paused === 'true';
     const hint = paused ? 'Play river animation' : 'Pause river animation';
-    pause.setAttribute('aria-label',hint);
-    pause.title=hint;
+    const zh = paused ? '播放江面动画' : '暂停江面动画';
+    bind(pause, hint, zh, 'aria-label');
+    bind(pause, hint, zh, 'title');
     if (running()) {
       if (!frame) {last = performance.now();frame=requestAnimationFrame(draw);}
     } else {

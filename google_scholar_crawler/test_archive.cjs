@@ -29,6 +29,9 @@ function snapshot(count, years) {
 async function check(browser, count, years, width) {
   const dataset = snapshot(count, years);
   const latest = 2026 + years;
+  // Include Chinese and English scholarship in the same page, in both locales.
+  const chinese = dataset.verified_publications[latest + '-1'];
+  Object.assign(chinese, {title:'城市洪涝预测与应急决策', venue:'水利学报', authors:'姚瑶, Ana García'});
   const page = await browser.newPage({
     viewport:{width, height:900}, isMobile:width < 600, hasTouch:width < 600,
     reducedMotion:'reduce', serviceWorkers:'block'
@@ -85,6 +88,31 @@ async function check(browser, count, years, width) {
     }
   }
   assert.deepEqual(seen, expected);
+  const language = find('.language-select');
+  const sourceText = () => find('.paper-title a,.paper-authors,.paper-venue,.news-paper,.featured-title a').allTextContents();
+  const before = await sourceText();
+  const oldLinks = await visiblePapers();
+  const featured = await links('.featured-title a');
+  assert.ok(before.includes(chinese.title) && before.includes(chinese.venue));
+  await language.press('Enter');
+  assert.equal(await find('html').getAttribute('lang'), 'zh-CN');
+  assert.equal(await find('#publications-heading').innerText(), '学术论文');
+  assert.equal(await year.locator('.year-count').innerText(), count + ' 篇论文');
+  assert.deepEqual(await visiblePapers(), oldLinks);
+  assert.deepEqual(await links('.featured-title a'), featured);
+  assert.deepEqual(await sourceText(), before);
+  assert.deepEqual(await links('.news-paper'), expected.slice(0, 5));
+  assert.ok(await find('.paper-title a,.paper-venue,.paper-authors').evaluateAll(els => els.every(e => !e.translate)));
+  for (const name of ['杜博文','肖喜','夏树涛','肖皪','申作军','曹小䶮']) {
+    assert.ok((await find('.story').innerText()).includes(name));
+  }
+  await search.fill('城市洪涝');
+  assert.deepEqual(await visiblePapers(), [chinese.url]);
+  await language.click();
+  assert.equal(await search.inputValue(), '城市洪涝');
+  assert.equal(await find('.paper-title').innerText(), chinese.title);
+  assert.equal(await find('.scholar-list .paper-venue').innerText(), chinese.venue);
+  assert.equal(await find('.paper-authors').innerText(), chinese.authors);
   await search.fill('Simulation 2027-' + count);
   assert.deepEqual(await visiblePapers(), ['https://example.org/2027-' + count]);
   await search.fill('garcia');
@@ -93,8 +121,13 @@ async function check(browser, count, years, width) {
   const matches = Math.floor(count/2) * years;
   assert.equal(await find('.result-count').innerText(), matches + ' of ' + (count*years) + ' publications');
   assert.ok(await find('.paper-title').count() <= 20);
+  await language.click();
+  assert.equal(await search.inputValue(), 'garcia');
+  assert.equal(await find('[data-filter="conference"]').getAttribute('aria-pressed'), 'true');
   await search.fill('no such author');
+  assert.equal(await find('.reset-search').innerText(), '清除筛选');
   await find('.reset-search').click();
+  await language.click();
   assert.equal(await search.inputValue(), '');
   assert.equal(await find('.citation-value').innerText(), '3,210');
   assert.equal(await find('.profile-citations').innerText(), '3,210');

@@ -19,7 +19,10 @@
     (function () {
       const root = document.documentElement;
       root.className = 'js';
+      const requested = new URLSearchParams(location.search).get('lang');
+      if (requested === 'zh') root.lang = 'zh-CN';
       try {
+        if (!requested && localStorage.getItem('yy-language') === 'zh') root.lang = 'zh-CN';
         if (localStorage.getItem('yy-theme') === 'night') root.dataset.theme = 'night';
         if (localStorage.getItem('yy-motion') === 'paused') root.dataset.paused = 'true';
       } catch (_) {}
@@ -38,54 +41,57 @@
 <body>
   {% assign author = site.author %}
   {% include academic-symbols.html %}
-  <a class="skip" href="#main">Skip to content</a>
+  <a class="skip" href="#main" data-zh="跳至正文">Skip to content</a>
   <header class="topbar">
     <div class="wrap topbar-inner">
-      <a class="wordmark" href="/" aria-label="Yao Yao — Homepage">
+      <a class="wordmark" href="/" aria-label="Yao Yao — Homepage" data-zh-aria-label="姚瑶 · 返回首页">
         <svg class="brand-mark" viewBox="0 0 44 33" aria-hidden="true"><use href="#river-mark"/></svg>
-        <span>Yao Yao</span>
+        <span data-zh="姚瑶">Yao Yao</span>
       </a>
-      <nav class="main-nav" id="site-nav" aria-label="Main">
-        <a href="#about-me" data-section="about-me">About</a>
-        <a href="#research" data-section="research">Research</a>
-        <a href="/#-news" data-section="-news">News</a>
-        <a href="/#-publications-categorized-by-research-area" data-section="-publications-categorized-by-research-area">Publications</a>
+      <nav class="main-nav" id="site-nav" aria-label="Main" data-zh-aria-label="主导航">
+        <a href="#about-me" data-section="about-me" data-zh="首页">About</a>
+        <a href="#research" data-section="research" data-zh="研究">Research</a>
+        <a href="/#-news" data-section="-news" data-zh="动态">News</a>
+        <a href="/#-publications-categorized-by-research-area" data-section="-publications-categorized-by-research-area" data-zh="论文">Publications</a>
         <details class="more-nav">
-          <summary>Background <svg aria-hidden="true"><use href="#down"/></svg></summary>
+          <summary data-zh="履历">Background <svg aria-hidden="true"><use href="#down"/></svg></summary>
           <div class="nav-list">
-            <a href="#background">Biography</a>
+            <a href="#background" data-zh="个人简介">Biography</a>
             {% for link in site.data.navigation.main offset:3 %}
-            <a href="{{ link.url }}">{{ link.title }}</a>
+            <a href="{{ link.url }}" data-zh="{{ link.title_zh }}">{{ link.title }}</a>
             {% endfor %}
-            <a href="#-invited-talks">Invited Talks</a>
+            <a href="#-invited-talks" data-zh="受邀报告">Invited Talks</a>
           </div>
         </details>
       </nav>
       <div class="top-actions">
+        <button class="language-select requires-js" type="button" translate="no" aria-label="EN / 中 · Switch to Chinese" data-zh-aria-label="EN / 中 · 切换到英文" title="切换到中文" data-zh-title="Switch to English">
+          <span lang="en">EN</span><span aria-hidden="true">/</span><span lang="zh-CN">中</span>
+        </button>
         <button type="button" class="round theme-select requires-js" aria-label="Switch to night view" title="Switch to night view">
           <svg class="moon" aria-hidden="true"><use href="#moon"/></svg><svg class="sun" aria-hidden="true"><use href="#sun"/></svg>
         </button>
-        <a class="contact" data-contact href="mailto:{{ author.email }}">Contact <svg aria-hidden="true"><use href="#mail"/></svg></a>
+        <a class="contact" data-contact href="mailto:{{ author.email }}"><span data-zh="联系我">Contact</span><svg aria-hidden="true"><use href="#mail"/></svg></a>
         <button class="menu-trigger round requires-js" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><span></span><span></span></button>
       </div>
     </div>
   </header>
   <dialog class="mail-card" id="contact-card" aria-labelledby="contact-heading" aria-describedby="contact-address">
     <div class="mail-body">
-      <button type="button" class="round mail-close" aria-label="Close contact window" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+      <button type="button" class="round mail-close" aria-label="Close contact window" data-zh-aria-label="关闭联系窗口" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
       <div class="mail-id">
         <img src="/{{ author.avatar }}" width="66" height="66" alt="">
-        <div><h2 id="contact-heading">Contact Yao Yao</h2><p>{{ author.university }}</p></div>
+        <div><h2 id="contact-heading" data-zh="联系姚瑶">Contact Yao Yao</h2><p data-zh="重庆大学">{{ author.university }}</p></div>
       </div>
       <div class="address-line">
         <a id="contact-address" href="mailto:{{ author.email }}">{{ author.email }}</a>
-        <button type="button" class="copy-mail" aria-label="Copy email address">
-          <svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span>
+        <button type="button" class="copy-mail" aria-label="Copy email address" data-zh-aria-label="复制邮箱地址">
+          <svg aria-hidden="true"><use href="#copy"/></svg><span data-zh="复制">Copy</span>
         </button>
       </div>
       <p class="copy-status" role="status"></p>
-      <a class="primary compose" href="mailto:{{ author.email }}"><svg aria-hidden="true"><use href="#mail"/></svg> Open email app <svg aria-hidden="true"><use href="#out"/></svg></a>
-      <div class="webmail">
+      <a class="primary compose" href="mailto:{{ author.email }}"><svg aria-hidden="true"><use href="#mail"/></svg><span data-zh="打开邮件应用">Open email app</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+      <div class="webmail" translate="no">
         <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to={{ author.email | url_encode }}" target="_blank" rel="noopener noreferrer">Gmail <svg aria-hidden="true"><use href="#out"/></svg></a>
         <a href="https://outlook.office.com/mail/deeplink/compose?to={{ author.email | url_encode }}" target="_blank" rel="noopener noreferrer">Outlook <svg aria-hidden="true"><use href="#out"/></svg></a>
       </div>
@@ -98,14 +104,15 @@
     <div class="wrap">
       <div class="footer-primary">
         <div>
-          <a class="wordmark" href="#about-me"><svg class="brand-mark" viewBox="0 0 44 33" aria-hidden="true"><use href="#river-mark"/></svg> Yao Yao</a>
-          <p>{{ author.university }} · {{ author.location }}</p>
+          <a class="wordmark" href="#about-me"><svg class="brand-mark" viewBox="0 0 44 33" aria-hidden="true"><use href="#river-mark"/></svg><span data-zh="姚瑶">Yao Yao</span></a>
+          <p data-zh="重庆大学 · 中国重庆">{{ author.university }} · {{ author.location }}</p>
         </div>
         <a class="email-line" data-contact href="mailto:{{ author.email }}">{{ author.email }} <svg aria-hidden="true"><use href="#out"/></svg></a>
-        <a class="top-link" href="#about-me">Back to top <svg aria-hidden="true"><use href="#up"/></svg></a>
+        <a class="top-link" href="#about-me" data-zh="返回顶部">Back to top <svg aria-hidden="true"><use href="#up"/></svg></a>
       </div>
     </div>
   </footer>
+  <script>{% include profile-language.js %}</script>
   {% include analytics.html %}
 </body>
 </html>

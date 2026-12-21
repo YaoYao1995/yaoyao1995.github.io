@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "target": "https://faculty.cqu.edu.cn/yaoyao/zh_CN/index.htm",
-  "status": "pending",
-  "last_attempt_at": "2026-12-21T19:51:46.147410+00:00",
-  "last_verified_at": "2026-12-20T15:43:13.910838+00:00",
-  "last_verified_date": "2026-12-20",
-  "count": 76
+  "status": "verified",
+  "last_attempt_at": "2026-12-21T19:51:49.481927+00:00",
+  "last_verified_at": "2026-12-21T19:51:49.481927+00:00",
+  "last_verified_date": "2026-12-22",
+  "count": 77
 }
